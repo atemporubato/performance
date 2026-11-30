@@ -1,0 +1,11 @@
+/* Hosted-only: inloggning och utloggning (tools/build.mjs lägger in det här i sidans stilmall). */
+.perf-login { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--paper); padding-block: 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.perf-login[hidden] { display: none; }
+.perf-login-card { background: var(--surface); border: 1px solid var(--line); padding: 32px 28px; max-width: 380px; width: 100%; display: grid; gap: 14px; text-align: center; }
+.perf-login-card h1 { margin: 0; }
+.perf-login-card p { margin: 0; color: var(--muted); }
+.perf-btn { font: inherit; padding: 10px 16px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+.perf-btn:disabled { opacity: .6; cursor: default; }
+header.top { position: relative; }
+.perf-logout { position: absolute; top: 0; right: 0; font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); cursor: pointer; }
+.perf-logout[hidden] { display: none; }

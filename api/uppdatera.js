@@ -1,0 +1,110 @@
+/* Daglig uppdatering av sidans data (Vercel cron, se vercel.json).
+   GET /api/uppdatera                 – cron (Authorization: Bearer CRON_SECRET)
+   GET /api/uppdatera?token=<token>   – admin kan köra den för hand med sin Supabase-token
+   Läser sellthrough, lager och utfall ur tabellen performance, uppdaterar dem från Shopify och
+   Windsor.ai och skriver tillbaka. Resten av budgeten (antaganden, kostnader, inköp …) rörs inte.
+   Miljövariabler: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SHOPIFY_STORE,
+   SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, WINDSOR_API_KEY, CRON_SECRET. */
+
+const R = require("./_lib/refresh");
+const COLL = "budget2027";
+const API = "2025-10"; // shopifyqlQuery kräver 2025-10 eller senare
+const env = (k) => { const v = process.env[k]; if (!v) throw new Error("Saknar miljövariabel " + k); return v; };
+
+async function sb(path, opts = {}) {
+  const { headers: extra, ...rest } = opts;
+  const res = await fetch(env("SUPABASE_URL") + "/rest/v1/" + path, Object.assign({ headers: Object.assign({ apikey: env("SUPABASE_SECRET_KEY"), Authorization: "Bearer " + env("SUPABASE_SECRET_KEY"), "Content-Type": "application/json" }, extra || {}) }, rest));
+  const text = await res.text();
+  if (!res.ok) throw new Error("Supabase " + res.status + ": " + text.slice(0, 300));
+  return text ? JSON.parse(text) : null;
+}
+async function isAdmin(token) {
+  if (!token) return false;
+  const res = await fetch(env("SUPABASE_URL") + "/auth/v1/user", { headers: { apikey: env("SUPABASE_PUBLISHABLE_KEY"), Authorization: "Bearer " + token } });
+  if (!res.ok) return false;
+  const u = await res.json();
+  if (!u || !/@atemporubato\.com$/i.test(u.email || "")) return false;
+  const rows = await sb("anvandare?select=roll&id=eq." + encodeURIComponent(u.id));
+  return !!(rows && rows[0] && rows[0].roll === "admin");
+}
+
+/* ---------- Shopify Admin (client credentials, samma app som PLM) ---------- */
+let tokenCache = null;
+async function shopifyToken() {
+  if (tokenCache && tokenCache.exp > Date.now()) return tokenCache.token;
+  const res = await fetch(`https://${env("SHOPIFY_STORE")}/admin/oauth/access_token`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant_type: "client_credentials", client_id: env("SHOPIFY_CLIENT_ID"), client_secret: env("SHOPIFY_CLIENT_SECRET") }) });
+  const body = await res.json();
+  if (!body.access_token) throw new Error("Shopify-inloggningen misslyckades: " + JSON.stringify(body).slice(0, 200));
+  tokenCache = { token: body.access_token, exp: Date.now() + 20 * 60 * 1000 };
+  return body.access_token;
+}
+async function gql(query, variables = {}) {
+  const token = await shopifyToken();
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`https://${env("SHOPIFY_STORE")}/admin/api/${API}/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token }, body: JSON.stringify({ query, variables }) });
+    const body = await res.json();
+    if (body.errors && JSON.stringify(body.errors).includes("THROTTLED") && attempt < 5) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
+    if (body.errors) throw new Error("Shopify: " + JSON.stringify(body.errors).slice(0, 400));
+    return body.data;
+  }
+}
+async function shopifyql(q) {
+  const d = await gql(`query($q:String!){ shopifyqlQuery(query:$q){ tableData{ columns{ name dataType } rows } parseErrors } }`, { q });
+  const r = d.shopifyqlQuery;
+  if (r.parseErrors && r.parseErrors.length) throw new Error("ShopifyQL: " + JSON.stringify(r.parseErrors).slice(0, 300) + " i " + q);
+  return r;
+}
+
+/* ---------- Windsor.ai (Meta, GA4, Klaviyo) ---------- */
+async function windsor(connector, fields, from, to) {
+  const u = new URL("https://connectors.windsor.ai/" + connector);
+  u.searchParams.set("api_key", env("WINDSOR_API_KEY"));
+  u.searchParams.set("date_from", from); u.searchParams.set("date_to", to);
+  u.searchParams.set("fields", fields.join(","));
+  const res = await fetch(u);
+  const text = await res.text();
+  if (!res.ok) throw new Error("Windsor " + connector + " " + res.status + ": " + text.slice(0, 200));
+  const body = JSON.parse(text);
+  return Array.isArray(body) ? body : body.data || [];
+}
+
+module.exports = async (req, res) => {
+  try {
+    const auth = String(req.headers.authorization || "");
+    const ok = (process.env.CRON_SECRET && auth === "Bearer " + process.env.CRON_SECRET) || (await isAdmin(String((req.query || {}).token || auth.replace(/^Bearer\s+/i, ""))));
+    if (!ok) { res.status(401).json({ error: "Ingen behörighet" }); return; }
+
+    const D = R.stockholmDate();
+    const rows = await sb(`performance?select=id,data&collection=eq.${COLL}&id=in.(sellthrough,lager,utfall)`);
+    const docs = Object.fromEntries(rows.map((r) => [r.id, r.data]));
+    const out = { datum: D, uppdaterat: [], fel: [] };
+    const save = async (id, data) => { await sb(`performance?collection=eq.${COLL}&id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ data }) }); out.uppdaterat.push(id); };
+
+    // drop-taggar och lanseringsdatum för lagrets ålder
+    const launchByTag = { SS26DROP1: "2026-03-26", SS26DROP2: "2026-05-07", AW26DROP1: "2026-09-17", AW26DROP2: "2026-11-05", AW26COATS: "2026-11-26" };
+
+    if (docs.sellthrough) {
+      try {
+        const st = await R.sellthrough(docs.sellthrough, shopifyql, gql, D);
+        for (const d of st.drops || []) if (d.tag) launchByTag[String(d.tag).toUpperCase()] = d.lansering;
+        await save("sellthrough", st);
+      } catch (e) { out.fel.push("sellthrough: " + e.message); }
+    }
+    if (docs.lager) {
+      try { await save("lager", await R.lager(docs.lager, shopifyql, gql, D, launchByTag)); }
+      catch (e) { out.fel.push("lager: " + e.message); }
+    }
+    if (docs.utfall) {
+      try {
+        const { doc, errors } = await R.utfall(docs.utfall, shopifyql, process.env.WINDSOR_API_KEY ? windsor : null, D);
+        out.fel.push(...errors.map((x) => "utfall: " + x));
+        await save("utfall", doc);
+      } catch (e) { out.fel.push("utfall: " + e.message); }
+    }
+    console.log(JSON.stringify(out));
+    res.status(out.fel.length && !out.uppdaterat.length ? 500 : 200).json(out);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: e.message });
+  }
+};

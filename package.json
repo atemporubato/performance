@@ -1,0 +1,9 @@
+{
+  "name": "rubato-performance",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "data": "node tools/data-sql.mjs",
+    "start": "python3 -m http.server 3000 -d web"
+  }
+}
