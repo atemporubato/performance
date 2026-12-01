@@ -59,7 +59,31 @@ const user = {
   async id() { return me ? me.id : null; },
 };
 
-window.claude = { use: async (name) => (name === "db" ? db : name === "user" ? user : null) };
+// Aktiveringar per produkt (tabellen aktivering): alla inloggade läser och lägger till,
+// den som lagt till en rad eller admin tar bort.
+const aktListeners = [];
+const aktiv = {
+  async list() {
+    const { data, error } = await supabase.from("aktivering").select("id,produkt,typ,datum,kommentar,antal,grupp,skapad_av,skapad_namn,skapad").order("datum");
+    if (error) throw err(error);
+    return data;
+  },
+  async add(rows) {
+    const grupp = rows.length > 1 ? crypto.randomUUID() : null;
+    const namn = (me && me.user_metadata && (me.user_metadata.full_name || me.user_metadata.name)) || ((me && me.email) || "").split("@")[0];
+    const { error } = await supabase.from("aktivering").insert(rows.map((r) => Object.assign({}, r, { grupp, skapad_namn: namn })));
+    if (error) throw err(error);
+  },
+  async remove(id) {
+    const { error } = await supabase.from("aktivering").delete().eq("id", id);
+    if (error) throw err(error);
+  },
+  onChange(fn) { aktListeners.push(fn); },
+  me: () => (me ? me.id : null),
+  isAdmin: () => roll === "admin",
+};
+
+window.claude = { use: async (name) => (name === "db" ? db : name === "user" ? user : name === "aktiv" ? aktiv : null) };
 
 async function start() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -83,7 +107,8 @@ async function start() {
   roll = data ? data.roll : null;
   const out = $("perfLogout");
   if (out) { out.hidden = false; out.title = me.email || ""; out.addEventListener("click", async () => { await supabase.auth.signOut(); location.reload(); }); }
-  supabase.channel("performance").on("postgres_changes", { event: "*", schema: "public", table: "performance" }, refresh).subscribe();
+  supabase.channel("performance").on("postgres_changes", { event: "*", schema: "public", table: "performance" }, refresh)
+    .on("postgres_changes", { event: "*", schema: "public", table: "aktivering" }, () => { for (const f of aktListeners) f(); }).subscribe();
   supabase.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
   window.__perfResolve();
 }

@@ -244,6 +244,80 @@ table.sell tr.prod td.hl { font-weight: 400; }
 table.sell tr.sum td.hl { background: var(--tint-strong); }
 section.drop.open table.sell tr.klass + tr.prod th, section.drop.open table.sell tr.klass + tr.prod td { border-top: 0; }
 @media (max-width: 640px) { table.sell th.lbl { min-width: 170px; width: auto; max-width: 200px; } .drophead .kpis { margin-left: 0; } .drophead .kpi { text-align: left; } }
+/* storlekar, aktiveringar och förra året */
+table.sell tr.prod th.lbl .pbtn { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0 0 0 -20px; cursor: pointer; text-align: left; display: inline-flex; gap: 8px; align-items: baseline; }
+table.sell tr.prod th.lbl .pbtn .tg { display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--line-strong); font-size: 12px; line-height: 1; flex: none; transform: translateY(1px); }
+table.sell tr.prod.popen th, table.sell tr.prod.popen td { background: var(--tint); }
+table.sell tr.prod th.lbl .pbtn:hover .tg, table.sell tr.prod.popen .pbtn .tg { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.chip { font-family: var(--f-label); font-size: 8.5px; letter-spacing: .1em; text-transform: uppercase; padding: 2px 6px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; margin-left: 6px; font-style: normal; }
+.chip.warn { border-color: var(--late); color: var(--late); }
+.chip.akt { border-color: var(--ink); color: var(--ink); }
+table.sell tr.pdet > td { padding: 0; text-align: left; background: var(--surface); border-bottom: 1px solid var(--line-strong); }
+.pdet-in { position: sticky; left: 0; max-width: calc(100vw - 48px); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px 36px; padding: 14px 16px 18px 26px; white-space: normal; }
+.pdet-in > div { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+.pdet-in .sizewrap { overflow-x: auto; }
+.pdet-in .label { font-weight: 700; display: block; }
+.pdet-in p { margin: 0; font-size: 14px; color: var(--muted); max-width: 62ch; }
+.pdet-in p.flag { color: var(--late); }
+.pdet-in p.flag b { color: var(--late); }
+table.sizes { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; width: 100%; max-width: 420px; }
+table.sizes th, table.sizes td { padding: 4px 10px 4px 0; text-align: right; border-bottom: 1px solid var(--line); font-weight: 400; }
+table.sizes th:first-child, table.sizes td:first-child { text-align: left; }
+table.sizes thead th { font-family: var(--f-label); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+table.sizes tr.key td { font-weight: 700; }
+table.sizes tr.out td { color: var(--late); }
+ol.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+ol.hist li { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; align-items: baseline; }
+ol.hist li:first-child { border-top: 0; }
+ol.hist .hd { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+ol.hist .ht b { font-weight: 700; }
+ol.hist .ht small { color: var(--muted); }
+ol.hist .eff { grid-column: 2 / -1; color: var(--muted); }
+ol.hist .eff.ok { color: var(--ok); } ol.hist .eff.under { color: var(--late); }
+.linkbtn { font: inherit; font-size: 13px; background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkbtn:hover { color: var(--ink); }
+.pbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.pbar button, .sellbar .aktbtn { font-family: var(--f-label); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 7px 12px; border: 1px solid var(--ink); background: none; color: var(--ink); cursor: pointer; }
+.pbar button.pri, .sellbar .aktbtn { background: var(--ink); color: var(--on-ink); }
+.pbar button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.cvbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 14px; }
+.cvbar select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); max-width: 100%; }
+.cvbar .label { font-weight: 700; }
+.curve .cv-ly { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 1 3; fill: none; stroke-linecap: round; }
+.curve .cv-cf { stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 4 4; fill: none; }
+.curve .cv-ev { stroke: var(--late); stroke-width: 1; opacity: .7; }
+.curve .cv-evt { font-family: var(--f-label); font-size: 8px; letter-spacing: .06em; fill: var(--late); }
+.lybox { display: flex; flex-wrap: wrap; gap: 6px 26px; align-items: baseline; border-left: 3px solid var(--line-strong); padding: 4px 0 4px 12px; font-size: 14px; }
+.lybox .label { font-weight: 700; }
+.lybox .lyn { color: var(--muted); }
+.lybox dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }
+.lybox dl div { display: flex; gap: 6px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.lybox dt { color: var(--muted); } .lybox dd { margin: 0; font-weight: 700; }
+.lybox dd.ok { color: var(--ok); } .lybox dd.under { color: var(--late); }
+.aktiv .hist1 { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.aktiv .hist1.flag { color: var(--late); }
+.akt-panel { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--ink) 35%, transparent); display: grid; place-items: start center; overflow-y: auto; padding-block: max(24px, env(safe-area-inset-top, 0px)) 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.akt-panel[hidden] { display: none; }
+.akt-card { background: var(--paper); border: 1px solid var(--ink); width: 100%; max-width: 560px; padding: 20px 22px 22px; display: grid; gap: 14px; }
+.akt-card h2 { margin: 0; font-family: var(--f-display); font-size: 24px; }
+.akt-card label, .akt-card legend { font-family: var(--f-label); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; display: block; margin-bottom: 4px; }
+.akt-card select, .akt-card input[type=date], .akt-card input[type=number], .akt-card input[type=search], .akt-card textarea { font: inherit; font-size: 15px; width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+.akt-card textarea { min-height: 70px; resize: vertical; }
+.akt-card .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.akt-card fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.akt-card .plist { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); padding: 6px 10px; margin-top: 6px; background: var(--surface); }
+.akt-card .plist .dg { font-family: var(--f-label); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 8px 0 2px; }
+.akt-card .plist label { font-family: var(--f-ui); font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 400; display: flex; gap: 8px; align-items: baseline; margin: 0; padding: 3px 0; cursor: pointer; }
+.akt-card .hint { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+.akt-card .err { color: var(--late); margin: 0; font-size: 14px; }
+.akt-card .btns { display: flex; gap: 10px; justify-content: flex-end; }
+.akt-card .btns button { font-family: var(--f-label); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 9px 14px; border: 1px solid var(--ink); background: none; color: var(--ink); cursor: pointer; }
+.akt-card .btns button[type=submit] { background: var(--ink); color: var(--on-ink); }
+.akt-card .btns button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 820px) { .pdet-in { grid-template-columns: minmax(0, 1fr); padding-left: 16px; } }
+@media (max-width: 520px) { .akt-card .row2 { grid-template-columns: minmax(0, 1fr); } ol.hist li { grid-template-columns: 62px minmax(0, 1fr); } ol.hist li > .linkbtn { grid-column: 2; justify-self: start; } }
+table.grid td.okc { color: var(--ok); font-weight: 700; } table.grid td.underc { color: var(--late); font-weight: 700; }
+.cvwrap { display: grid; gap: 8px; }
 .notes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 15px; color: var(--muted); max-width: 90ch; }
 .notes b { color: var(--ink); font-weight: 700; }
 .verdict { display: grid; gap: 8px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); padding-block: 14px; max-width: 90ch; }
@@ -311,6 +385,21 @@ header.top { position: relative; }
     </div>
   </div>
 
+  <div class="akt-panel" id="aktPanel" hidden>
+    <form class="akt-card" id="aktForm" role="dialog" aria-modal="true" aria-labelledby="aktTitle" novalidate>
+      <h2 id="aktTitle">Logga aktivering</h2>
+      <div class="row2">
+        <div><label for="aktTyp">Typ</label><select id="aktTyp"></select></div>
+        <div><label for="aktDatum">Datum</label><input type="date" id="aktDatum" required></div>
+      </div>
+      <div id="aktAntalRow" hidden><label for="aktAntal">Antal plagg</label><input type="number" id="aktAntal" min="1" step="1" inputmode="numeric"></div>
+      <div><label for="aktKommentar">Kommentar</label><textarea id="aktKommentar" placeholder="Till exempel: nyhetsbrev till kunder som köpt byxor, ämne &quot;Corduroy for winter&quot;"></textarea></div>
+      <fieldset><legend>Produkter</legend><input type="search" id="aktSok" placeholder="Sök produkt" aria-label="Sök produkt"><div class="plist" id="aktList"></div>
+        <p class="hint">Välj alla produkter som var med, till exempel alla plagg i samma nyhetsbrev. Gifting med taggen Influencer i Shopify och Meta-annonser som heter som produkten kommer in automatiskt.</p></fieldset>
+      <p class="err" id="aktErr" hidden></p>
+      <div class="btns"><button type="button" id="aktCancel">Avbryt</button><button type="submit" id="aktSave">Spara</button></div>
+    </form>
+  </div>
   <main id="view">
     <div class="empty" id="empty">
       <h2>Läser in budgeten</h2>
@@ -340,7 +429,8 @@ header.top { position: relative; }
   const server = {};       // docId -> last snapshot body
   const queue = {};        // docId -> { patch, sent, timer, busy }
   let db = null, canEdit = true, loaded = false, saveError = "";
-  const UI = { tab: "resultat", mode: "months", openDrops: new Set() };
+  const UI = { tab: "resultat", mode: "months", openDrops: new Set(), openProds: new Set(), curve: {}, delArm: null };
+  let AKT = [], akt = null; // aktiveringar (finns bara på performance-sajten)
   try { const t = localStorage.getItem("rb27.tab"); if (t) UI.tab = t; const m = localStorage.getItem("rb27.mode"); if (m) UI.mode = m; } catch (e) {}
 
   /* ---------- helpers ---------- */
@@ -513,6 +603,7 @@ header.top { position: relative; }
     if (row.ratio) { const a = idx.reduce((s, i) => s + n(row.ratio.n[i]), 0), b = idx.reduce((s, i) => s + n(row.ratio.d[i]), 0); if (row.ratio.need && idx.some((i) => row.ratio.d[i] == null)) return null; return b ? a / b : null; }
     if (row.cum) return row.v[idx[idx.length - 1]];
     if (row.first) return row.v[idx[0]];
+    if (row.ytd) { const xs = idx.filter((i) => row.v[i] != null); return xs.length ? xs.reduce((s, i) => s + row.v[i], 0) : null; }
     if (idx.some((i) => row.v[i] == null)) return null;
     return idx.reduce((s, i) => s + row.v[i], 0);
   }
@@ -648,7 +739,40 @@ header.top { position: relative; }
       block("Kvartalssammanfattning 2027", "Samma rubriker som i månadsbudgeten, summerade per kvartal.", h("div", { class: "scroller", id: "s-kvartal", tabIndex: 0, role: "region", "aria-label": "Kvartalssammanfattning" }, qt)),
       yearPanel(M),
       block("Resultatbudget 2027 per månad", "Intäkter överst, kostnader under och resultatet sist. Kostnader visas som positiva tal. KSV är inköpsordrarna i den månad de faktureras. Kassan finns under Inköp & likviditet.", table("res", rows, { label: "Resultatbudget 2027 per månad", corner: "Budget 2027" })),
+      ...viewBok(),
     ];
+  }
+
+  // utfall enligt bokföringen: periodsaldon per konto ur Fortnox (SIE typ 2), grupperade efter BAS-kontoplanen
+  function viewBok() {
+    const B = S.bokforing;
+    if (!B || !B.konton) return [];
+    const K = Object.entries(B.konton);
+    const years = [...new Set(K.flatMap(([, p]) => Object.keys(p).map((x) => x.slice(0, 4))))].sort().reverse();
+    return years.slice(0, 2).map((y) => {
+      const last = Math.max(...K.flatMap(([, p]) => Object.keys(p).filter((x) => x.startsWith(y)).map((x) => +x.slice(4, 6))));
+      const v = (lo, hi, sign) => ALL.map((i) => { if (i + 1 > last) return null; const per = y + String(i + 1).padStart(2, "0"); let s = 0; for (const [k, p] of K) if (+k >= lo && +k <= hi) s += n(p[per]); return sign * s; });
+      const intakt = v(3000, 3799, -1), ovrInt = v(3800, 3999, -1), vk = v(4000, 4999, 1), ext = v(5000, 6999, 1), pers = v(7000, 7699, 1), avs = v(7700, 7899, 1), ovrK = v(7900, 7999, 1), fin = v(8000, 8799, 1);
+      const nz = (a) => a.map((x, i) => (i + 1 > last ? null : x));
+      const sumInt = nz(add(intakt, ovrInt)), bv = nz(sub(sumInt, vk)), res = nz(sub(bv, ext, pers, avs, ovrK, fin));
+      const rows = [
+        { t: "head", label: "Intäkter" },
+        { k: "b-int", label: "Nettoomsättning", sub: "Konto 3000–3799", v: intakt },
+        { k: "b-oint", label: "Övriga rörelseintäkter", sub: "3800–3999", v: ovrInt },
+        { k: "b-sint", t: "sub", label: "Summa intäkter", v: sumInt },
+        { t: "head", label: "Kostnader" },
+        { k: "b-vk", label: "Varukostnad", sub: "4000–4999", v: vk },
+        { k: "b-bv", t: "sub", label: "Bruttovinst", sub: "Intäkter minus varukostnad", v: bv },
+        { k: "b-ext", label: "Övriga externa kostnader", sub: "5000–6999", v: ext },
+        { k: "b-pers", label: "Personalkostnader", sub: "7000–7699", v: pers },
+        { k: "b-avs", label: "Avskrivningar", sub: "7700–7899", v: avs },
+        { k: "b-ovk", label: "Övriga rörelsekostnader", sub: "7900–7999", v: ovrK },
+        { k: "b-fin", label: "Finansiella poster, netto", sub: "8000–8799, kostnad positiv", v: fin },
+        { k: "b-res", t: "result", label: "Resultat", sub: "Före bokslutsdispositioner och skatt", v: res },
+      ].map((r) => (r.v ? Object.assign(r, { ytd: true }) : r));
+      return block("Utfall " + y + " enligt bokföringen", "Från Fortnox, bokfört till och med " + MONL[last - 1] + " " + y + ". Månader som inte är bokförda än står tomma, och en månad som inte är avstämd kan ändras. Kostnader visas som positiva tal. Kvartal och helår summerar de bokförda månaderna. Hämtat " + (dlong(B.uppdaterad) || "–") + ".",
+        table("bok-" + y, rows, { label: "Utfall " + y + " enligt bokföringen", corner: "Fortnox " + y }));
+    });
   }
 
   function viewInkop(M) {
@@ -743,6 +867,69 @@ header.top { position: relative; }
     ];
   }
 
+  /* ---------- storlekar och aktiveringar ---------- */
+  const AKT_TYP = ["Nyhetsbrev", "Content", "Startsida", "Meta", "Gifting", "Giveaway", "Övrigt"];
+  const AKT_KORT = { Nyhetsbrev: "NB", Content: "C", Startsida: "S", Meta: "M", Gifting: "G", Giveaway: "GA", "Övrigt": "Ö" };
+  const dnum = (iso) => Math.round(Date.parse(String(iso).slice(0, 10) + "T00:00:00Z") / 86400000);
+  const dshort = (iso) => { const d = String(iso || "").split("-"); return d.length === 3 ? +d[2] + " " + MONL[+d[1] - 1].slice(0, 3) : ""; };
+  const todayIso = () => { const t = new Date(); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); };
+  // allt som gjorts för en produkt: loggade aktiveringar, gifting och giveaways ur Shopify och produktannonser i Meta
+  function events(t) {
+    const D = S.sellthrough || {}, out = [];
+    for (const a of AKT) if (a.produkt === t) out.push({ d: String(a.datum).slice(0, 10), typ: a.typ, txt: a.kommentar || "", n: a.antal, vem: a.skapad_namn || "", id: a.id, kalla: "logg", egen: !!(akt && (a.skapad_av === akt.me() || akt.isAdmin())) });
+    const g = new Map();
+    for (const x of D.gifting || []) if (x.t === t) { const k = x.d + x.typ; const e = g.get(k) || { d: x.d, typ: x.typ, n: 0, sz: [], kalla: "Shopify" }; e.n += n(x.n); if (x.s) e.sz.push(x.s); g.set(k, e); }
+    for (const e of g.values()) { e.txt = (e.typ === "Gifting" ? "Order med taggen Influencer" : "Order med taggen Giveaway") + (e.sz.length ? ", storlek " + e.sz.join(", ") : ""); out.push(e); }
+    for (const m of D.meta || []) if (m.t === t) out.push({ d: m.fran, till: m.till, typ: "Meta", txt: "Annonsen " + m.ad + ", " + fmt(m.kr, "kr") + " kr " + (m.till !== m.fran ? "till och med " + dshort(m.till) : ""), kalla: "Meta" });
+    return out.sort((a, b) => a.d.localeCompare(b.d) || a.typ.localeCompare(b.typ));
+  }
+  // takten 14 dagar före en aktivering mot dagarna efter (högst 14), sålda enheter utan gåvor
+  function effect(p, L, ev) {
+    const dag = Array.isArray(p.dag) ? p.dag : null; if (!dag || !L) return null;
+    const a = dnum(ev.d) - dnum(L), len = dag.length;
+    if (a < 0) return null;
+    if (a >= len) return { a, wait: true, na: 0 };
+    const sum = (i, j) => { let s = 0; for (let k = Math.max(0, i); k < Math.min(len, j); k++) s += n(dag[k]); return s; };
+    // lanseringens tre första dagar räknas inte in i takten före, de drar upp den
+    const from = Math.max(3, a - 14), nb = Math.max(0, a - from), na = Math.min(14, len - a);
+    const before = sum(from, a), after = sum(a, a + na);
+    const rb = nb >= 3 ? before / nb : null, ra = after / na;
+    const extra = rb == null ? null : after - rb * na;
+    const cls = na < 3 || extra == null ? "" : (extra >= 2 && ra >= 1.5 * rb ? "ok" : extra <= -2 ? "under" : "");
+    return { a, nb, na, before, after, rb, ra, extra, wait: na < 3, cls };
+  }
+  const effText = (e) => {
+    if (!e) return "";
+    if (e.wait) return "Effekten visas tre dagar efter aktiveringen.";
+    if (e.rb == null) return "Kom under den första veckan efter lansering, så det finns ingen takt att jämföra med. Efter: " + fmt(e.after, "n") + " sålda på " + e.na + " dagar.";
+    const ex = Math.round(e.extra);
+    return "Före: " + group(e.rb, 1) + " per dag. Efter: " + group(e.ra, 1) + " per dag i " + e.na + " dagar" + (e.na < 14 ? " hittills" : "") + ", " + (ex > 0 ? "+" + ex + " enheter mot takten före." : ex < 0 ? group(ex, 0) + " enheter mot takten före." : "samma som takten före.");
+  };
+  // nyckelstorlekar: de storlekar som står för mest av försäljningen i produkttypen senaste året (minst 55 %, två till tre storlekar)
+  function sizes(p) {
+    const st = Array.isArray(p.st) ? p.st : null; if (!st || st.length < 2) return null;
+    const cat = ((S.sellthrough || {}).storlekar || {})[p.typ] || {};
+    let w = st.map((x) => Math.max(0, n(cat[x.s]))), tot = w.reduce((a, b) => a + b, 0), src = p.typ || "kategorin";
+    if (tot < 20) { w = st.map((x) => Math.max(0, n(x.u))); tot = w.reduce((a, b) => a + b, 0); src = "produkten"; }
+    const lager = st.reduce((s, x) => s + Math.max(0, n(x.l)), 0);
+    if (!tot) return { st, share: st.map(() => null), key: [], keyShare: 0, lager, keyL: 0, slut: [], lag: [], skev: false, src, flag: false };
+    const share = w.map((v) => v / tot), order = st.map((x, i) => i).sort((i, j) => share[j] - share[i]);
+    const key = []; let acc = 0;
+    for (const i of order) { if (key.length >= 3 || (acc >= 0.55 && key.length >= Math.min(2, st.length - 1))) break; key.push(i); acc += share[i]; }
+    key.sort((a, b) => a - b);
+    const keyL = key.reduce((s, i) => s + Math.max(0, n(st[i].l)), 0);
+    const slut = key.filter((i) => n(st[i].l) <= 0).map((i) => st[i].s);
+    const lag = key.filter((i) => n(st[i].l) === 1 && lager >= 6).map((i) => st[i].s);
+    const skev = lager >= 5 && keyL / lager < 0.5 * acc;
+    return { st, share, key, keyShare: acc, lager, keyL, slut, lag, skev, src, flag: lager > 0 && (slut.length > 0 || skev) };
+  }
+  const sizeFlag = (z) => {
+    if (!z || !z.flag) return "";
+    const ks = z.key.map((i) => z.st[i].s).join(", ");
+    const lost = [z.slut.length ? z.slut.join(" och ") + " slut" : null, z.lag.length ? z.lag.join(" och ") + " har en kvar" : null].filter(Boolean).join(", ");
+    return (lost ? "Tappat nyckelstorlek: " + lost + ". " : "Skev storlekskurva. ") + "Nyckelstorlekarna " + ks + " står för " + group(z.keyShare * 100, 0) + " % av försäljningen i " + z.src + " men bara " + (z.lager ? group(z.keyL / z.lager * 100, 0) : "0") + " % av lagret som är kvar.";
+  };
+
   function viewSell() {
     const D = S.sellthrough;
     if (!D || !Array.isArray(D.drops)) return [block("Sell-through per drop", "Underlaget från Shopify är inte inlagt ännu. Be Claude hämta försäljning och lager per drop, så visas tabellen här.")];
@@ -795,8 +982,8 @@ header.top { position: relative; }
       if (c.behind < 4) return ["Lyft i kanalerna", "v", "Få enheter saknas. Lägg högt på startsidan och i kategorin och visa i stories. Eget utskick behövs inte."];
       if (rel >= STEG[0]) return ["Lyft i kanalerna", "v", "Nära målet. Lägg högt på startsidan och i kategorin och visa i stories."];
       if (rel >= STEG[1]) return ["Newsletter", "n", "Segmenterat nyhetsbrev till " + seg + "."];
-      if (rel >= STEG[2] || pos(c.p.lager) < GIFT_MIN) return ["Newsletter + Content-push", "c", "Segmenterat nyhetsbrev till " + seg + ". Nya stylingbilder i Instagram och retargeting i Meta mot dem som tittat på plagget."];
-      return ["Newsletter / Content-push / Gifting", "k", "Eget nyhetsbrev till " + seg + ", nya stylingbilder i Instagram och Meta, och gifting av två till tre plagg till profiler som bär dem i sina kanaler."];
+      if (rel >= STEG[2] || pos(c.p.lager) < GIFT_MIN) return ["Newsletter + Content-push + Meta", "c", "Segmenterat nyhetsbrev till " + seg + ". Nya stylingbilder i Instagram och en produktannons i Meta (bild med produktlänk) i retargeting mot Engaged 30d och Visitors 180d."];
+      return ["Newsletter / Content-push / Meta / Gifting", "k", "Eget nyhetsbrev till " + seg + ", nya stylingbilder i Instagram, en produktannons i Meta både i retargeting och prospecting, och gifting av två till tre plagg till profiler som bär dem i sina kanaler."];
     };
     const candidates = (d) => (d.dagar < 7 ? [] : (Array.isArray(d.produkter) ? d.produkter : []).filter((p) => isActive(p) && pos(p.lager) > 0 && !(d.dagar >= 90 && p.klass === "NOOS")).map((p) => {
       const x = stats([p], d.dagar), val = d.dagar >= 90 ? x.sttd : x.prog;
@@ -810,11 +997,14 @@ header.top { position: relative; }
       if (d.dagar < 7) return h("div", { class: "aktiv" }, h("div", null, h("span", { class: "label", text: "Behöver aktiveras" }),
         h("p", { text: "För tidigt att peka ut plagg. Förslagen visas från dag 7, när det finns en säljtakt att räkna på." })));
       const own = CAND.get(d.id), tops = half(own, TOP, d), bots = half(own, BOT, d);
-      const item = (c) => { const [txt, cls, tip] = action(c); return h("li", null,
+      const item = (c) => { const [txt, cls, tip] = action(c); const z = sizes(c.p), ev = events(c.p.t), last = ev[ev.length - 1], ef = last ? effect(c.p, c.d.lansering, last) : null;
+        return h("li", null,
         h("span", { class: "nm" }, c.p.t, h("small", { text: c.p.typ || "" })),
         h("span", { class: "num", text: fmt(c.x.utd, "n") + " av " + fmt(c.x.avail, "n") + " sålda" }),
         h("span", { class: "num", text: (d.dagar >= 90 ? "" : "prognos ") + fmt(c.val, "pct") }),
-        h("span", { class: "act " + cls, text: txt }), h("span", { class: "tip", text: tip })); };
+        h("span", { class: "act " + cls, text: txt }), h("span", { class: "tip", text: tip }),
+        z && z.flag ? h("span", { class: "hist1 flag", text: sizeFlag(z) + " Aktivering hjälper mindre när storlekarna som säljer saknas." }) : null,
+        last ? h("span", { class: "hist1", text: "Senast: " + last.typ + " " + dshort(last.d) + (ev.length > 1 ? " (" + ev.length + " aktiveringar)" : "") + (ef && !ef.wait && ef.extra != null ? ", " + (Math.round(ef.extra) > 0 ? "+" : "") + group(Math.round(ef.extra), 0) + " enheter mot takten före" : "") + "." }) : null); };
       const list = own.length
         ? [h("ul", null, ...own.slice(0, 6).map(item)), ...(own.length > 6 ? [h("p", { class: "more", text: "Och " + (own.length - 6) + " till. Öppna droppen för att se alla produkter." })] : [])]
         : [h("p", { text: "Inget plagg ligger under målet i nuvarande takt." })];
@@ -838,6 +1028,12 @@ header.top { position: relative; }
       for (const v of [0, 0.25, 0.5, 0.75, 1]) kids.push(sv("line", { class: "cv-grid", x1: L, x2: W - Rr, y1: y(v), y2: y(v) }), sv("text", { class: "cv-txt", x: L - 6, y: y(v) + 3, "text-anchor": "end" }, group(v * 100, 0) + " %"));
       for (const dd of [0, 30, 60, 90]) kids.push(sv("text", { class: "cv-txt", x: x(dd), y: H - 8, "text-anchor": "middle" }, "Dag " + dd));
       kids.push(sv("line", { class: "cv-goal", x1: L, x2: W - Rr, y1: y(g), y2: y(g) }), sv("text", { class: "cv-txt", x: W - Rr + 8, y: y(g) + 3 }, "Mål " + group(mal, 0) + " %"));
+      const LY = d.ly && Array.isArray(d.ly.kurva) && n(d.ly.avail) > 0 ? d.ly : null;
+      if (LY) {
+        kids.push(sv("path", { class: "cv-ly", d: LY.kurva.map(([dd, u], i) => (i ? "L" : "M") + x(dd).toFixed(1) + " " + y(u / LY.avail).toFixed(1)).join(" ") }));
+        const ey = y(LY.kurva[LY.kurva.length - 1][1] / LY.avail);
+        if (Math.abs(ey - y(g)) > 12) kids.push(sv("text", { class: "cv-txt", x: W - Rr + 8, y: ey + 3 }, "Förra året"));
+      }
       kids.push(sv("path", { class: "cv-act", d: pts.map(([dd, u], i) => (i ? "L" : "M") + x(dd).toFixed(1) + " " + y(st(u)).toFixed(1)).join(" ") }));
       const last = pts[pts.length - 1], lx = x(last[0]), ly = y(st(last[1]));
       kids.push(sv("circle", { class: "cv-dot", cx: lx, cy: ly, r: 3.5 }));
@@ -850,7 +1046,81 @@ header.top { position: relative; }
       kids.push(sv("text", { class: "cv-end " + (d.dagar < 7 ? "" : ok ? "ok" : "under"), x: W - Rr + 8, y: Math.abs(ey - y(g)) < 14 ? ey + (ey > y(g) ? 14 : -6) : ey + 4 }, endTxt + group(endV * 100, 0) + " %"));
       const label = d.namn + ": " + group(st(last[1]) * 100, 0) + " % sålt efter " + Math.min(90, last[0]) + " dagar" + (d.dagar < 90 && T.prog != null ? ", prognos " + group(T.prog * 100, 0) + " % dag 90" : "") + ", mål " + group(mal, 0) + " %.";
       return h("figure", { class: "curve" }, sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label }, ...kids),
-        h("figcaption", { text: d.dagar < 90 ? (T.prog == null ? "Heldragen linje: sålt hittills. Prognosen visas från dag 7." : "Heldragen linje: sålt hittills. Streckad: prognos i nuvarande takt fram till dag 90.") : "Sålt de första 90 dagarna, räknat på dagens tillgängliga antal." }));
+        h("figcaption", { text: (d.dagar < 90 ? (T.prog == null ? "Heldragen linje: sålt hittills. Prognosen visas från dag 7." : "Heldragen linje: sålt hittills. Streckad: prognos i nuvarande takt fram till dag 90.") : "Sålt de första 90 dagarna, räknat på dagens tillgängliga antal.") + (LY ? " Prickad: " + (LY.kalla === "tag" ? LY.namn : "alla " + LY.typ + " utom NOOS samma period") + " förra året." : "") }));
+    };
+
+    // en produkts kurva: sålt utan gåvor, aktiveringarna som lodräta linjer och takten före den senaste aktiveringen som streckad linje
+    const prodCurve = (d, p) => {
+      const dag = Array.isArray(p.dag) ? p.dag : null, avail = pos(p.utd) + pos(p.lager);
+      if (!dag || !dag.length || !avail) return h("p", { class: "muted", text: "Kurvan per produkt visas när försäljningen per dag är hämtad från Shopify." });
+      const len = dag.length, X = Math.max(90, Math.min(len, 365));
+      const W = 640, H = 188, L = 40, Rr = 120, Tp = 22, B = 26;
+      const x = (dd) => L + (W - L - Rr) * Math.min(X, Math.max(0, dd)) / X, y = (v) => Tp + (H - Tp - B) * (1 - Math.min(1, Math.max(0, v)));
+      const cum = [0]; for (let i = 0; i < len; i++) cum.push(cum[i] + n(dag[i]));
+      const kids = [];
+      for (const v of [0, 0.25, 0.5, 0.75, 1]) kids.push(sv("line", { class: "cv-grid", x1: L, x2: W - Rr, y1: y(v), y2: y(v) }), sv("text", { class: "cv-txt", x: L - 6, y: y(v) + 3, "text-anchor": "end" }, group(v * 100, 0) + " %"));
+      for (let dd = 0; dd <= X; dd += X > 180 ? 60 : 30) kids.push(sv("text", { class: "cv-txt", x: x(dd), y: H - 8, "text-anchor": "middle" }, "Dag " + dd));
+      kids.push(sv("line", { class: "cv-goal", x1: L, x2: W - Rr, y1: y(g), y2: y(g) }), sv("text", { class: "cv-txt", x: W - Rr + 8, y: y(g) + 3 }, "Mål " + group(mal, 0) + " %"));
+      const evs = events(p.t).map((e) => ({ e, ef: effect(p, d.lansering, e) })).filter((o) => o.ef);
+      let prevX = -99, lane = 0;
+      for (const { e, ef } of evs) {
+        const ex = x(ef.a); lane = ex - prevX < 22 ? lane + 1 : 0; prevX = ex;
+        kids.push(sv("line", { class: "cv-ev", x1: ex, x2: ex, y1: Tp - 4 + lane * 9, y2: H - B }), sv("text", { class: "cv-evt", x: ex + 2, y: Tp - 6 + lane * 9 }, AKT_KORT[e.typ] || "Ö"));
+      }
+      kids.push(sv("path", { class: "cv-act", d: cum.map((u, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(u / avail).toFixed(1)).join(" ") }));
+      const nowV = cum[len] / avail;
+      kids.push(sv("circle", { class: "cv-dot", cx: x(len), cy: y(nowV), r: 3.5 }));
+      // takten före senaste mätbara aktivering, fram till i dag
+      const lastM = evs.filter((o) => o.ef.rb != null && !o.ef.wait).pop();
+      let cfTxt = "";
+      if (lastM) {
+        const a = lastM.ef.a, end = len, cfEnd = (cum[a] + lastM.ef.rb * (end - a)) / avail;
+        kids.push(sv("path", { class: "cv-cf", d: "M" + x(a).toFixed(1) + " " + y(cum[a] / avail).toFixed(1) + " L" + x(end).toFixed(1) + " " + y(cfEnd).toFixed(1) }));
+        cfTxt = " Nu " + group(nowV * 100, 0) + " % mot " + group(cfEnd * 100, 0) + " % om takten före " + lastM.e.typ.toLowerCase() + " " + dshort(lastM.e.d) + " hade hållit.";
+      }
+      kids.push(sv("text", { class: "cv-end", x: W - Rr + 8, y: Math.abs(y(nowV) - y(g)) < 14 ? y(nowV) + (y(nowV) > y(g) ? 14 : -6) : y(nowV) + 4 }, "Nu " + group(nowV * 100, 0) + " %"));
+      return h("figure", { class: "curve" }, sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": p.t + ": " + group(nowV * 100, 0) + " % sålt efter " + len + " dagar." + cfTxt }, ...kids),
+        h("figcaption", { text: "Heldragen linje: " + p.t + ", sålt utan gåvor delat med tillgängligt antal. Röda linjer: aktiveringar (" + [...new Set(evs.map((o) => o.e.typ))].map((t) => AKT_KORT[t] + " = " + t.toLowerCase()).join(", ") + "). " + (lastM ? "Streckad grå: takten de 14 dagarna före den senaste aktiveringen." + cfTxt : evs.length ? "" : "Inga aktiveringar ännu.") }));
+    };
+    const curveBar = (d, ps) => {
+      const sel = UI.curve[d.id];
+      return h("div", { class: "cvbar" }, h("label", { class: "label", htmlFor: "cv-" + d.id, text: "Kurva" }),
+        h("select", { id: "cv-" + d.id, "data-cv": d.id }, h("option", { value: "", text: "Hela droppen", selected: sel == null }),
+          ...ps.map((p, i) => h("option", { value: String(i), text: p.t, selected: sel === i }))));
+    };
+    const lyBox = (d, T) => {
+      const Y = d.ly; if (!Y || !Array.isArray(Y.kurva) || !n(Y.avail)) return d.ly && d.ly.kalla === "ingen" ? null : null;
+      const at = (k) => Y.kurva[Math.min(90, k)][1] / Y.avail;
+      const cell = (label, v, cls) => h("div", null, h("dt", { text: label }), h("dd", { class: cls || null, text: v }));
+      const same = d.dagar >= 7 && d.dagar < 90 ? at(d.dagar) : null;
+      return h("div", { class: "lybox" }, h("span", { class: "label", text: "Förra året" }),
+        h("span", { class: "lyn", text: (Y.kalla === "tag" ? Y.namn + ", lansering " : "Ingen motsvarande drop. " + Y.typ + " utom NOOS från ") + dlong(Y.lansering) }),
+        h("dl", null, cell("30 dagar", fmt(Y.u30, "n") + " st · " + fmt(at(30), "pct")), cell("60 dagar", fmt(Y.u60, "n") + " st · " + fmt(at(60), "pct")), cell("90 dagar", fmt(Y.u90, "n") + " st · " + fmt(at(90), "pct")),
+          same != null ? cell("Dag " + d.dagar + " i år mot förra året", fmt(T.sttd, "pct") + " / " + fmt(same, "pct"), T.sttd >= same ? "ok" : "under") : null));
+    };
+    // utfällt under en produkt: storlekar kvar, historik över aktiveringar och deras effekt
+    const prodDetail = (d, p, i) => {
+      const z = sizes(p), ev = events(p.t);
+      const left = h("div", null, h("span", { class: "label", text: "Storlekar" }));
+      if (z) {
+        left.append(h("div", { class: "sizewrap" }, h("table", { class: "sizes" }, h("thead", null, h("tr", null, ...["Storlek", "Sålt", "I lager", "Säljandel"].map((x) => h("th", { scope: "col", text: x })))),
+          h("tbody", null, ...z.st.map((x, k) => h("tr", { class: [z.key.includes(k) ? "key" : "", z.key.includes(k) && n(x.l) <= 0 ? "out" : ""].join(" ").trim() || null },
+            h("td", null, x.s, z.key.includes(k) ? h("span", { class: "chip" + (n(x.l) <= 0 ? " warn" : ""), text: "nyckel" }) : null), h("td", { text: fmt(x.u, "n") }), h("td", { text: fmt(x.l, "n") }), h("td", { text: z.share[k] == null ? "–" : fmt(z.share[k], "pct") })))))));
+        left.append(z.flag ? h("p", { class: "flag" }, h("b", { text: sizeFlag(z) }), " Prognosen räknar på hela lagret och blir för hög när storlekarna som säljer saknas.")
+          : h("p", { text: z.key.length ? "Nyckelstorlekarna " + z.key.map((k) => z.st[k].s).join(", ") + " finns i lager. Säljandelen är storlekens del av försäljningen i " + z.src + " senaste året." : "Ingen försäljning att räkna nyckelstorlekar på ännu." }));
+      } else left.append(h("p", { text: Array.isArray(p.st) ? "En storlek." : "Lager per storlek hämtas vid nästa uppdatering." }));
+      const right = h("div", null, h("span", { class: "label", text: "Historik" }));
+      if (ev.length) right.append(h("ol", { class: "hist" }, ...ev.map((e) => { const ef = effect(p, d.lansering, e);
+        return h("li", null, h("span", { class: "hd", text: dshort(e.d) }),
+          h("span", { class: "ht" }, h("b", { text: e.typ }), e.n ? " · " + fmt(e.n, "n") + " st" : "", e.txt ? " · " + e.txt : "", h("small", { text: " · " + (e.kalla === "logg" ? (e.vem || "loggad") : "från " + e.kalla) })),
+          e.kalla === "logg" && e.egen ? h("button", { type: "button", class: "linkbtn", "data-akt-del": e.id, text: UI.delArm === e.id ? "Ta bort? Klicka igen" : "Ta bort" }) : h("span"),
+          ef ? h("span", { class: "eff " + (ef.cls || ""), text: effText(ef) }) : null); })));
+      else right.append(h("p", { text: "Inga aktiveringar ännu. Gifting med taggen Influencer eller Giveaway i Shopify och Meta-annonser som heter som produkten kommer in automatiskt." }));
+      right.append(h("div", { class: "pbar" },
+        h("button", { type: "button", "data-curve": d.id + "|" + i, "aria-pressed": String(UI.curve[d.id] === i), text: UI.curve[d.id] === i ? "Visar kurvan" : "Visa kurvan" }),
+        akt ? h("button", { type: "button", class: "pri", "data-akt-new": d.id + "|" + i, text: "Logga aktivering" }) : null));
+      if (!akt) right.append(h("p", { text: "Aktiveringar loggas på performance.atemporubato.com." }));
+      return h("tr", { class: "pdet" }, h("td", { colSpan: 11 }, h("div", { class: "pdet-in" }, left, right)));
     };
 
     const allOpen = D.drops.length > 0 && D.drops.every((d) => UI.openDrops.has(d.id));
@@ -859,7 +1129,7 @@ header.top { position: relative; }
       h("button", { type: "button", id: "sell-close", "data-sell": "close", "aria-pressed": String(UI.openDrops.size === 0), text: "Stäng alla" }));
     const malCtl = h("label", { class: "malctl", htmlFor: "f-sellthrough-mal90" }, h("span", { class: "label", text: "Mål sell-through efter 90 dagar" }),
       canEdit ? h("input", { class: "cell", id: "f-sellthrough-mal90", type: "text", inputMode: "decimal", autocomplete: "off", value: group(mal, 0), "data-doc": "sellthrough", "data-path": JSON.stringify(["mal90"]), "data-unit": "raw" }) : h("span", { text: group(mal, 0) }), h("span", { class: "muted", text: "%" }));
-    const out = [block("Sell-through per drop", "Målet är " + group(mal, 0) + " % sell-through 90 dagar efter lansering. Varje drop visar sålda enheter, prognosen för dag 90 i nuvarande säljtakt och vilka plagg som behöver aktiveras. Öppna en drop för att se varje produkt. Läget per " + dfmt(D.uppdaterad) + ".", h("div", { class: "sellbar" }, seg, malCtl))];
+    const out = [block("Sell-through per drop", "Målet är " + group(mal, 0) + " % sell-through 90 dagar efter lansering. Varje drop visar sålda enheter, prognosen för dag 90 i nuvarande säljtakt och vilka plagg som behöver aktiveras. Öppna en drop för att se varje produkt. Läget per " + dfmt(D.uppdaterad) + ".", h("div", { class: "sellbar" }, seg, malCtl, akt ? h("button", { type: "button", class: "aktbtn", "data-akt-new": "", text: "Logga aktivering" }) : null))];
 
     for (const d of D.drops) {
       const ps = Array.isArray(d.produkter) ? d.produkter : [];
@@ -885,17 +1155,35 @@ header.top { position: relative; }
       }
       const t = h("table", { class: "grid sell" });
       t.append(thead());
-      const cv = curve(d, T);
+      const ci = UI.curve[d.id], cp = ci != null ? ps[ci] : null;
+      const cv = h("div", { class: "cvwrap" }, ps.length ? curveBar(d, ps) : null, cp ? prodCurve(d, cp) : curve(d, T));
       const tb = h("tbody");
       for (const [k, label] of KL) {
         const sel = ps.filter((p) => p.klass === k);
         if (!sel.length) continue;
         tb.append(h("tr", { class: "klass" }, h("th", { class: "lbl", scope: "row", text: label + " · " + sel.length }), ...cells(stats(sel, d.dagar))));
-        if (open) for (const p of sel.slice().sort((a, b) => n(b.utd) - n(a.utd))) tb.append(h("tr", { class: "prod" }, h("th", { class: "lbl", scope: "row" }, p.t, h("small", { text: p.typ || "" })), ...cells(stats([p], d.dagar))));
+        if (open) for (const p of sel.slice().sort((a, b) => n(b.utd) - n(a.utd))) {
+          const i = ps.indexOf(p), key = d.id + "|" + i, po = UI.openProds.has(key), z = sizes(p), ne = events(p.t).length;
+          tb.append(h("tr", { class: "prod" + (po ? " popen" : "") }, h("th", { class: "lbl", scope: "row" },
+            h("button", { type: "button", class: "pbtn", id: "prod-" + d.id + "-" + i, "data-prod": key, "aria-expanded": String(po) }, h("span", { class: "tg", "aria-hidden": "true", text: po ? "−" : "+" }), h("span", { text: p.t })),
+            h("small", { text: p.typ || "" }), z && z.flag ? h("span", { class: "chip warn", text: z.slut.length ? "Storlek slut" : "Skev storlek" }) : null, ne ? h("span", { class: "chip akt", text: ne + " akt." }) : null), ...cells(stats([p], d.dagar))));
+          if (po) tb.append(prodDetail(d, p, i));
+        }
       }
       tb.append(h("tr", { class: "sum" }, h("th", { class: "lbl", scope: "row", text: "Totalt" }), ...cells(T)));
       t.append(tb);
-      out.push(h("section", { class: "drop" + (open ? " open" : "") }, head, status, cv, aktivBox(d, ps), h("div", { class: "scroller", id: "s-sell-" + d.id, tabIndex: 0, role: "region", "aria-label": "Sell-through " + d.namn }, t)));
+      out.push(h("section", { class: "drop" + (open ? " open" : "") }, head, status, lyBox(d, T), cv, aktivBox(d, ps), h("div", { class: "scroller", id: "s-sell-" + d.id, tabIndex: 0, role: "region", "aria-label": "Sell-through " + d.namn }, t)));
+    }
+    // uppföljning: aktiveringar de senaste 60 dagarna och vad som hände efteråt
+    const recent = [];
+    for (const d of D.drops) for (const p of d.produkter || []) for (const e of events(p.t)) if (dnum(e.d) >= dnum(todayIso()) - 60 && dnum(e.d) >= dnum(d.lansering)) recent.push({ d, p, e, ef: effect(p, d.lansering, e) });
+    if (recent.length) {
+      recent.sort((a, b) => b.e.d.localeCompare(a.e.d));
+      const rc = [{ label: "Datum" }, { label: "Aktivering" }, { label: "Före, per dag" }, { label: "Efter, per dag", cls: "hl" }, { label: "Dagar efter" }, { label: "Enheter mot takten före", cls: "gs" }];
+      out.push(block("Uppföljning av aktiveringar", "Aktiveringar de senaste 60 dagarna. Takten är sålda enheter per dag utan gåvor, de 14 dagarna före mot dagarna efter, högst 14. Kommer flera aktiveringar tätt räknas effekten in i alla. Öppna produkten i droppen för hela historiken.",
+        ledger("s-uppfolj", "Uppföljning av aktiveringar", rc, recent.slice(0, 30).map(({ d, p, e, ef }) => ({ label: p.t, sub: d.namn, cells: [dshort(e.d), e.typ + (e.kalla !== "logg" && e.kalla !== e.typ ? " (" + e.kalla + ")" : e.kalla === "Meta" ? " (annons)" : ""),
+          ef && ef.rb != null ? group(ef.rb, 1) : "–", ef && !ef.wait ? group(ef.ra, 1) : "–", ef ? String(ef.na) : "–",
+          ef && !ef.wait && ef.extra != null ? { text: (Math.round(ef.extra) > 0 ? "+" : "") + group(Math.round(ef.extra), 0), cls: ef.cls === "ok" ? "okc" : ef.cls === "under" ? "underc" : "" } : (ef && ef.wait ? "Väntar" : "–")] })))));
     }
     const live = D.drops.filter((d) => d.dagar <= 90);
     // corrected purchase prices where Shopify's cost is wrong; gross profit is then recalculated from net sales
@@ -917,6 +1205,9 @@ header.top { position: relative; }
       h("li", null, h("b", { text: "Sell-through" }), " = sålda enheter netto efter returer, delat med tillgängligt antal. 30 och 60 dagar räknas från lanseringen. Ett streck betyder att droppen inte har varit ute så länge än."),
       h("li", null, h("b", { text: "Dag 90" }), " = faktiskt utfall för drops som passerat 90 dagar. För yngre drops är det en prognos i kursiv: sålt hittills plus säljtakten de senaste 14 dagarna gånger de dagar som återstår, som mest tillgängligt antal. Mellan dag 7 och 14 används takten sedan lansering. Takten brukar avta, så prognosen är snarare hög än låg."),
       h("li", null, h("b", { text: "Behöver aktiveras" }), " = produkter som ligger ute i butiken, har lager kvar och hamnar under målet i nuvarande takt, sorterade efter hur många enheter som saknas. Förslaget trappas upp efter prognosen för dag 90: minst " + group(mal * STEG[0], 0) + " % ger lyft i kanalerna, minst " + group(mal * STEG[1], 0) + " % segmenterat nyhetsbrev, minst " + group(mal * STEG[2], 0) + " % nyhetsbrev och content-push, och under det även gifting om minst " + GIFT_MIN + " enheter finns i lager. Saknas färre än 4 enheter föreslås bara lyft i kanalerna. Segmentet för nyhetsbrevet följer produkttypen. För drops äldre än 90 dagar jämförs sell-through hittills med målet, NOOS räknas inte med, och förslaget blir nyhetsbrev nästa säsong eller utförsäljning. Kostymer paras inte ihop med byxor."),
+      h("li", null, h("b", { text: "Nyckelstorlekar" }), " = de två till tre storlekar som tillsammans står för minst 55 % av försäljningen i produkttypen senaste året, bland de storlekar produkten finns i. Flaggan visas när en nyckelstorlek är slut, eller när nyckelstorlekarna är mindre än hälften så stor del av lagret som av försäljningen. Öppna en produkt för att se storlekarna."),
+      h("li", null, h("b", { text: "Aktiveringar" }), " loggas av teamet med knappen Logga aktivering. Gifting och giveaways kommer automatiskt från ordrar med taggen Influencer eller Giveaway i Shopify, och Meta-annonser när annonsnamnet innehåller produktens namn och färg, till exempel \"IMG | R Shirt Indigo Denim\". Effekten är takten de 14 dagarna före mot dagarna efter, högst 14, räknat utan gåvor. Lanseringens tre första dagar räknas inte in i takten före, och en aktivering den första veckan får ingen jämförelse. Grönt när det sålt minst två enheter mer än takten före och takten ökat minst 50 %."),
+      h("li", null, h("b", { text: "Förra året" }), " = droppen med samma namn ett år tidigare (taggen med året minus ett, till exempel AW25DROP2), med lanseringen där försäljningen startade. Finns ingen sådan drop jämförs med produkttypen som dominerar droppen, utom NOOS, från samma datum förra året. Sell-through räknas som sålt delat med sålt plus lager dag 90."),
       h("li", null, h("b", { text: "Tillgängligt" }), " = sålt sedan lansering plus dagens lagersaldo i Shopify. För NOOS och re-stock räknas alltså även lager som fanns före droppen."),
       h("li", null, h("b", { text: "Klass" }), ": NOOS har taggen NOOS. Nyhet är en produkt som skapades i Shopify högst 180 dagar före droppen. Övriga är Seasonal re-stock."),
       h("li", null, "Data från Shopify, hämtad " + dfmt(D.uppdaterad) + ". Drops följer taggarna SS26DROP1, SS26DROP2, AW26DROP1, AW26DROP2 och AW26COATS."))));
@@ -1141,7 +1432,7 @@ header.top { position: relative; }
     $("mode-months").setAttribute("aria-pressed", String(UI.mode !== "quarters"));
     $("mode-quarters").setAttribute("aria-pressed", String(UI.mode === "quarters"));
     const views = { resultat: viewResultat, inkop: viewInkop, acquisition: viewAcq, sell: viewSell, antaganden: viewAntaganden };
-    const ST = { resultat: [["Utfall 2026 från Shopify hämtat", (S.referens || {}).uppdaterad]], inkop: [["POs från PLM lästa", (S.inkop || {}).uppdaterad]],
+    const ST = { resultat: [["Utfall 2026 från Shopify hämtat", (S.referens || {}).uppdaterad], ["Bokföringen från Fortnox hämtad", (S.bokforing || {}).uppdaterad]], inkop: [["POs från PLM lästa", (S.inkop || {}).uppdaterad]],
       acquisition: [["Utfall från Shopify, Meta, GA4 och Klaviyo hämtat", (S.utfall || {}).uppdaterad]], sell: [["Sell-through och lager från Shopify hämtade", (S.sellthrough || {}).uppdaterad]] };
     const parts = (ST[UI.tab] || []).filter(([, iso]) => dlong(iso));
     const st = parts.length ? h("p", { class: "stamp", text: "Data: " + parts.map(([w, iso]) => w + " " + dlong(iso)).join(" · ") + "." }) : null;
@@ -1193,6 +1484,15 @@ header.top { position: relative; }
     if (q.patch) flush(doc); else setStatus();
   }
   $("view").addEventListener("click", (e) => {
+    const pb = e.target.closest("button[data-prod]");
+    if (pb) { const k = pb.dataset.prod; if (UI.openProds.has(k)) UI.openProds.delete(k); else UI.openProds.add(k); render(); const el = $(pb.id); if (el) el.focus(); return; }
+    const cb = e.target.closest("button[data-curve]");
+    if (cb) { const [id, i] = cb.dataset.curve.split("|"); if (UI.curve[id] === +i) delete UI.curve[id]; else UI.curve[id] = +i; render(); const el = $("cv-" + id); if (el) el.scrollIntoView({ block: "nearest" }); return; }
+    const nw = e.target.closest("button[data-akt-new]");
+    if (nw) { openAkt(nw.dataset.aktNew, nw); return; }
+    const del = e.target.closest("button[data-akt-del]");
+    if (del) { const id = del.dataset.aktDel; if (UI.delArm !== id) { UI.delArm = id; render(); const b = document.querySelector('button[data-akt-del="' + id + '"]'); if (b) b.focus(); return; }
+      UI.delArm = null; akt.remove(id).then(loadAkt, () => { alertAkt("Kunde inte ta bort aktiveringen."); }); return; }
     const d = e.target.closest("button[data-drop]");
     if (d) { const id = d.dataset.drop; if (UI.openDrops.has(id)) UI.openDrops.delete(id); else UI.openDrops.add(id); render(); const el = $("drop-" + id); if (el) el.focus(); return; }
     const sb = e.target.closest("button[data-stilla]");
@@ -1203,7 +1503,53 @@ header.top { position: relative; }
     if (b.dataset.sell === "open") for (const x of ((S.sellthrough || {}).drops || [])) UI.openDrops.add(x.id); else UI.openDrops.clear();
     render();
   });
-  $("view").addEventListener("change", (e) => { if (e.target.matches("input.cell")) applyEdit(e.target); });
+  $("view").addEventListener("change", (e) => {
+    if (e.target.matches("select[data-cv]")) { const id = e.target.dataset.cv; if (e.target.value === "") delete UI.curve[id]; else UI.curve[id] = +e.target.value; render(); const el = $("cv-" + id); if (el) el.focus(); return; }
+    if (e.target.matches("input.cell")) applyEdit(e.target);
+  });
+
+  /* ---------- logga aktivering ---------- */
+  let aktReturn = null;
+  const alertAkt = (msg) => { const el = $("aktErr"); el.textContent = msg; el.hidden = !msg; };
+  async function loadAkt() { if (!akt) return; try { AKT = await akt.list(); } catch (e) { AKT = []; } if (loaded) requestRender(); }
+  function aktList(filter) {
+    const D = S.sellthrough || {}, f = String(filter || "").toLowerCase(), checked = new Set([...document.querySelectorAll("#aktList input:checked")].map((x) => x.value));
+    const kids = [];
+    for (const d of (D.drops || []).slice().sort((a, b) => n(a.dagar) - n(b.dagar))) {
+      const ps = (d.produkter || []).filter((p) => !f || p.t.toLowerCase().includes(f) || checked.has(p.t));
+      if (!ps.length) continue;
+      kids.push(h("div", { class: "dg", text: d.namn }));
+      for (const p of ps) kids.push(h("label", null, h("input", { type: "checkbox", value: p.t, checked: checked.has(p.t) }), p.t));
+    }
+    $("aktList").replaceChildren(...(kids.length ? kids : [h("p", { class: "hint", text: "Ingen produkt matchar." })]));
+  }
+  function openAkt(ref, from) {
+    aktReturn = from || null;
+    const D = S.sellthrough || {}; let pre = null;
+    if (ref) { const [id, i] = ref.split("|"); const d = (D.drops || []).find((x) => x.id === id); pre = d && d.produkter ? d.produkter[+i] : null; }
+    $("aktTyp").replaceChildren(...AKT_TYP.map((t) => h("option", { value: t, text: t })));
+    $("aktDatum").value = todayIso(); $("aktKommentar").value = ""; $("aktAntal").value = ""; $("aktSok").value = ""; $("aktAntalRow").hidden = true; alertAkt("");
+    $("aktList").replaceChildren(); aktList("");
+    if (pre) { const cb = [...document.querySelectorAll("#aktList input")].find((x) => x.value === pre.t); if (cb) cb.checked = true; }
+    $("aktSave").disabled = false;
+    $("aktPanel").hidden = false; document.body.style.overflow = "hidden"; $("aktTyp").focus();
+  }
+  function closeAkt() { $("aktPanel").hidden = true; document.body.style.overflow = ""; if (aktReturn && document.contains(aktReturn)) aktReturn.focus(); aktReturn = null; }
+  $("aktTyp").addEventListener("change", () => { $("aktAntalRow").hidden = !["Gifting", "Giveaway"].includes($("aktTyp").value); });
+  $("aktSok").addEventListener("input", () => aktList($("aktSok").value));
+  $("aktCancel").addEventListener("click", closeAkt);
+  $("aktPanel").addEventListener("click", (e) => { if (e.target === $("aktPanel")) closeAkt(); });
+  $("aktPanel").addEventListener("keydown", (e) => { if (e.key === "Escape") closeAkt(); });
+  $("aktForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const prods = [...document.querySelectorAll("#aktList input:checked")].map((x) => x.value);
+    const datum = $("aktDatum").value, typ = $("aktTyp").value, antal = parseNum($("aktAntal").value);
+    if (!prods.length) return alertAkt("Välj minst en produkt.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return alertAkt("Ange ett datum.");
+    $("aktSave").disabled = true; alertAkt("");
+    try { await akt.add(prods.map((t) => ({ produkt: t, typ, datum, kommentar: $("aktKommentar").value.trim() || null, antal: antal != null && ["Gifting", "Giveaway"].includes(typ) ? Math.round(antal) : null }))); closeAkt(); await loadAkt(); }
+    catch (x) { $("aktSave").disabled = false; alertAkt("Kunde inte spara. " + ((x && x.message) || "")); }
+  });
   $("view").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input.cell")) e.target.blur(); });
   $("view").addEventListener("focusin", (e) => { if (e.target.matches("input.cell")) e.target.select(); });
   $("tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (!b) return; UI.tab = b.dataset.tab; try { localStorage.setItem("rb27.tab", UI.tab); } catch (x) {} render(); });
@@ -1213,8 +1559,9 @@ header.top { position: relative; }
   (async () => {
     await window.__perfReady;
     if (!window.claude || typeof window.claude.use !== "function") { emptyState("Budgeten visas inte här", "Öppna sidan i Claude för att läsa in siffrorna."); return; }
-    const [d, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
-    db = d;
+    const [d, user, ak] = await Promise.all([window.claude.use("db"), window.claude.use("user"), window.claude.use("aktiv").catch(() => null)]);
+    db = d; akt = ak || null;
+    if (akt) { loadAkt(); if (akt.onChange) akt.onChange(loadAkt); }
     if (!db) { emptyState("Budgeten visas inte här", "Databasen gick inte att nå. Ladda om sidan, eller logga ut och in igen."); return; }
     if (user) { try { const ok = await user.canEdit(); if (ok === false) canEdit = false; } catch (e) {} }
     const slow = setTimeout(() => { if (!loaded) $("empty-text") && ($("empty-text").textContent = "Databasen svarar inte ännu. Sidan fortsätter försöka och fylls i så fort den får svar."); }, 10000);

@@ -4,9 +4,11 @@
    Läser sellthrough, lager och utfall ur tabellen performance, uppdaterar dem från Shopify och
    Windsor.ai och skriver tillbaka. Resten av budgeten (antaganden, kostnader, inköp …) rörs inte.
    Miljövariabler: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SHOPIFY_STORE,
-   SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, WINDSOR_API_KEY, CRON_SECRET. */
+   SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, WINDSOR_API_KEY, CRON_SECRET, och för bokföringen
+   FORTNOX_CLIENT_ID, FORTNOX_CLIENT_SECRET, FORTNOX_TENANT_ID. */
 
 const R = require("./_lib/refresh");
+const FX = require("./_lib/fortnox");
 const COLL = "budget2027";
 const API = "2025-10"; // shopifyqlQuery kräver 2025-10 eller senare
 const env = (k) => { const v = process.env[k]; if (!v) throw new Error("Saknar miljövariabel " + k); return v; };
@@ -75,7 +77,7 @@ module.exports = async (req, res) => {
     if (!ok) { res.status(401).json({ error: "Ingen behörighet" }); return; }
 
     const D = R.stockholmDate();
-    const rows = await sb(`performance?select=id,data&collection=eq.${COLL}&id=in.(sellthrough,lager,utfall)`);
+    const rows = await sb(`performance?select=id,data&collection=eq.${COLL}&id=in.(sellthrough,lager,utfall,bokforing)`);
     const docs = Object.fromEntries(rows.map((r) => [r.id, r.data]));
     const out = { datum: D, uppdaterat: [], fel: [] };
     const save = async (id, data) => { await sb(`performance?collection=eq.${COLL}&id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ data }) }); out.uppdaterat.push(id); };
@@ -86,6 +88,8 @@ module.exports = async (req, res) => {
     if (docs.sellthrough) {
       try {
         const st = await R.sellthrough(docs.sellthrough, shopifyql, gql, D);
+        const extra = await R.sellthroughExtra(st, shopifyql, process.env.WINDSOR_API_KEY ? windsor : null, D);
+        out.fel.push(...extra.map((x) => "sellthrough: " + x));
         for (const d of st.drops || []) if (d.tag) launchByTag[String(d.tag).toUpperCase()] = d.lansering;
         await save("sellthrough", st);
       } catch (e) { out.fel.push("sellthrough: " + e.message); }
@@ -101,6 +105,13 @@ module.exports = async (req, res) => {
         await save("utfall", doc);
       } catch (e) { out.fel.push("utfall: " + e.message); }
     }
+    if (process.env.FORTNOX_TENANT_ID && process.env.FORTNOX_CLIENT_ID) {
+      try {
+        const bok = await FX.bokforing(docs.bokforing || {}, D);
+        await sb("performance", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ collection: COLL, id: "bokforing", data: bok }) });
+        out.uppdaterat.push("bokforing");
+      } catch (e) { out.fel.push("bokforing: " + e.message); }
+    } else out.fel.push("bokforing: Fortnox är inte kopplat än (FORTNOX_CLIENT_ID, FORTNOX_CLIENT_SECRET, FORTNOX_TENANT_ID)");
     console.log(JSON.stringify(out));
     res.status(out.fel.length && !out.uppdaterat.length ? 500 : 200).json(out);
   } catch (e) {
