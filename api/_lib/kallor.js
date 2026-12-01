@@ -17,7 +17,13 @@ async function gql(query, variables = {}) {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(`https://${env("SHOPIFY_STORE")}/admin/api/${API}/graphql.json`, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token }, body: JSON.stringify({ query, variables }) });
     const body = await res.json();
-    if (body.errors && JSON.stringify(body.errors).includes("THROTTLED") && attempt < 5) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
+    if (body.errors && JSON.stringify(body.errors).includes("THROTTLED") && attempt < 6) {
+      // ShopifyQL har en poängbudget per fönster (en minut). Vänta tills fönstret nollställs, annars en kort stund.
+      const reset = body.errors.map((e) => e.extensions && e.extensions.cost && e.extensions.cost.windowResetAt).find(Boolean);
+      const ms = reset ? Date.parse(reset) - Date.now() + 1000 : 0;
+      await new Promise((r) => setTimeout(r, ms > 0 && ms < 70000 ? ms : 1500 * (attempt + 1)));
+      continue;
+    }
     if (body.errors) throw new Error("Shopify: " + JSON.stringify(body.errors).slice(0, 400));
     return body.data;
   }
