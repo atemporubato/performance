@@ -109,7 +109,7 @@ function effect(p, L, ev) {
 function effText(e) {
   if (!e) return "";
   if (e.wait) return "Effekten visas tre dagar efter aktiveringen.";
-  if (e.rb == null) return "Under lanseringens första dagar, ingen takt att jämföra med. Efter: " + num(e.after) + " sålda på " + e.na + " dagar.";
+  if (e.rb == null) return "Under lanseringens första dagar, ingen takt att jämföra med. Efter: " + num(Math.max(0, e.after)) + (Math.max(0, Math.round(e.after)) === 1 ? " såld" : " sålda") + " på " + e.na + " dagar.";
   const ex = Math.round(e.extra);
   return "Före " + group(e.rb, 1) + " per dag, efter " + group(e.ra, 1) + " per dag i " + e.na + " dagar" + (e.na < 14 ? " hittills" : "") + ": " + (ex > 0 ? "+" + ex : ex < 0 ? group(ex, 0) : "ingen skillnad") + (ex ? (Math.abs(ex) === 1 ? " enhet" : " enheter") : "") + " mot takten före.";
 }

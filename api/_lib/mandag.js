@@ -124,7 +124,7 @@ function build(D, akt, prev, idag) {
 
   const antal = cand.length;
   const subject = "Aktiveringar vecka " + w.vecka + ": " + (antal ? antal + (antal === 1 ? " produkt" : " produkter") + " att aktivera" : "inget under målet");
-  const lead = (antal ? `${antal} ${antal === 1 ? "produkt ligger" : "produkter ligger"} under målet ${mal}&nbsp;% i nuvarande takt` : "Inget plagg ligger under målet i nuvarande takt") + `. ${vecka.length ? vecka.length + (vecka.length === 1 ? " aktivering" : " aktiveringar") + " gjordes" : "Ingen aktivering gjordes"} den senaste veckan.`;
+  const lead = (antal ? `${antal} ${antal === 1 ? "produkt ligger" : "produkter ligger"} under målet ${mal}&nbsp;% i nuvarande takt` : "Inget plagg ligger under målet i nuvarande takt") + `. ${grupper.length ? grupper.length + (grupper.length === 1 ? " aktivering" : " aktiveringar") + " gjordes" : "Ingen aktivering gjordes"} den senaste veckan.`;
   const html = `<!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light only"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.paper}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.paper}"><tr><td align="center" style="padding:28px 16px 40px">
