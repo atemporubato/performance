@@ -1,6 +1,6 @@
 /* Källorna som serverfunktionerna läser från: Shopify Admin (GraphQL och ShopifyQL) och Windsor.ai. Bara läsning. */
 const { env } = require("./supa");
-const API = "2025-10"; // shopifyqlQuery kräver 2025-10 eller senare
+const API = "2026-10"; // samma version som frågorna är skrivna och testade mot (kolumnnamnen i ShopifyQL skiljer mellan versioner)
 
 /* ---------- Shopify Admin (client credentials, samma app som PLM) ---------- */
 let tokenCache = null;
