@@ -16,17 +16,17 @@ function isoWeek(iso) {
 const weekKey = (iso) => { const w = isoWeek(iso); return w.ar + "-" + String(w.vecka).padStart(2, "0"); };
 
 // vad som föreslås per kanal för en produkt, efter hur långt från målet prognosen ligger
-function kanaler(c, act, z) {
+function kanaler(c, act, z, ihop) {
   const p = c.p, seg = A.segment(p), i = p.t.search(/ in /i);
   const kort = (i < 0 ? p.t : p.t.slice(0, i) + " " + p.t.slice(i + 4)).replace(/["”“]/g, "");
   const out = [];
   if (act.steg === "v") {
-    out.push(["Startsida", "Lägg högt på startsidan och i kategorin."], ["Instagram", "Visa plagget i stories." + (act.fa ? " Få enheter saknas, eget utskick behövs inte." : "")]);
+    out.push(["Startsida", "Lägg högt på startsidan och i kategorin."], ["Instagram", "Visa plagget i stories" + (ihop ? ", gärna ihop med " + ihop : "") + "." + (act.fa ? " Få enheter saknas, eget utskick behövs inte." : "")]);
     return out;
   }
   out.push(["Nyhetsbrev", "Segment: " + seg + "."]);
   if (act.steg === "n") return out;
-  out.push(["Instagram", "Nya stylingbilder i flödet."]);
+  out.push(["Instagram", "Nya stylingbilder i flödet" + (ihop ? ", gärna ihop med " + ihop : "") + "."]);
   out.push(["Meta", "Bildannons med produktlänk i retargeting (Engaged 30d och Visitors 180d)" + (act.steg === "k" ? " och i prospecting" : "") + ". Annonsnamn: " + c.d.namn + " | IMG | " + kort + " | v1"]);
   if (act.steg === "k") {
     const st = (Array.isArray(p.st) ? p.st : []).filter((x) => A.n(x.l) > 0).sort((a, b) => A.n(b.l) - A.n(a.l)).slice(0, 3).map((x) => x.s + " (" + A.num(x.l) + " st)");
@@ -59,6 +59,12 @@ function build(D, akt, prev, idag) {
   // samma innehåll utan formgivning (rubriker, stycken och listor), för mejlprogram och tjänster som tar bort stilar
   const E = [];
 
+  // par av överdel och underdel, de som ligger längst från målet
+  const fits = (c, types) => types.includes(c.p.typ) && !/\bsuit\b/i.test(c.p.t);
+  const tops = cand.filter((c) => fits(c, A.TOP)), bots = cand.filter((c) => fits(c, A.BOT));
+  const par = [], ihop = new Map();
+  for (let i = 0; i < Math.min(3, tops.length, bots.length); i++) { par.push(tops[i].p.t + " + " + bots[i].p.t); ihop.set(tops[i].p.t, bots[i].p.t); ihop.set(bots[i].p.t, tops[i].p.t); }
+
   // 1. Att aktivera
   const top = cand.slice(0, 12);
   rows.push(h2("Att aktivera den här veckan"));
@@ -67,7 +73,7 @@ function build(D, akt, prev, idag) {
   for (const c of top) {
     const act = A.action(c, g), z = A.sizes(c.p, D.storlekar), hist = A.events(c.p.t, D, akt).filter((e) => A.dnum(e.d) >= A.dnum(c.d.lansering)), last = hist[hist.length - 1];
     const ef = last ? A.effect(c.p, c.d.lansering, last) : null;
-    const lines = kanaler(c, act, z).map(([k, t]) => `<tr><td style="padding:3px 10px 3px 0;font:700 10px ${FL};letter-spacing:.08em;text-transform:uppercase;color:${C.ink};vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:2px 0;font:14px/1.45 ${F};color:${C.ink}">${esc(t)}</td></tr>`).join("");
+    const kan = kanaler(c, act, z, ihop.get(c.p.t)), lines = kan.map(([k, t]) => `<tr><td style="padding:3px 10px 3px 0;font:700 10px ${FL};letter-spacing:.08em;text-transform:uppercase;color:${C.ink};vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:2px 0;font:14px/1.45 ${F};color:${C.ink}">${esc(t)}</td></tr>`).join("");
     rows.push(`<tr><td style="padding:16px 0 14px;border-bottom:1px solid ${C.line}">
       <div style="font:700 17px/1.3 ${F};color:${C.ink}">${esc(c.p.t)}</div>
       <div style="font:14px/1.5 ${F};color:${C.muted};padding:2px 0 8px">${esc(c.d.namn)}, dag ${c.d.dagar} · ${A.num(c.x.utd)} av ${A.num(c.x.avail)} sålda · prognos dag 90 ${A.pct(c.val)} mot målet ${mal}&nbsp;% · ${A.num(c.behind)} enheter saknas</div>
@@ -76,25 +82,26 @@ function build(D, akt, prev, idag) {
       ${z && z.flag ? `<div style="font:14px/1.45 ${F};color:${C.late};padding:8px 0 0">${esc(A.sizeFlag(z))} Aktivering hjälper mindre när storlekarna som säljer saknas.</div>` : ""}
       ${last ? `<div style="font:13px/1.45 ${F};color:${C.muted};padding:8px 0 0">Senast: ${esc(last.typ)} ${esc(A.dshort(last.d))}${hist.length > 1 ? " (" + hist.length + " aktiveringar)" : ""}. ${esc(A.effText(ef))}</div>` : `<div style="font:13px/1.45 ${F};color:${C.muted};padding:8px 0 0">Ingen aktivering gjord än.</div>`}
     </td></tr>`);
-    E.push(`<h3>${esc(c.p.t)}</h3><p>${esc(c.d.namn)}, dag ${c.d.dagar} · ${A.num(c.x.utd)} av ${A.num(c.x.avail)} sålda · prognos dag 90 ${A.pct(c.val)} mot målet ${mal} % · ${A.num(c.behind)} enheter saknas<br><b>${esc(act.label)}</b></p><ul>${kanaler(c, act, z).map(([k, t]) => `<li><b>${esc(k)}:</b> ${esc(t)}</li>`).join("")}</ul>`
+    E.push(`<h3>${esc(c.p.t)}</h3><p>${esc(c.d.namn)}, dag ${c.d.dagar} · ${A.num(c.x.utd)} av ${A.num(c.x.avail)} sålda · prognos dag 90 ${A.pct(c.val)} mot målet ${mal} % · ${A.num(c.behind)} enheter saknas<br><b>${esc(act.label)}</b></p><ul>${kan.map(([k, t]) => `<li><b>${esc(k)}:</b> ${esc(t)}</li>`).join("")}</ul>`
       + (z && z.flag ? `<p><b>Storlekar:</b> ${esc(A.sizeFlag(z))} Aktivering hjälper mindre när storlekarna som säljer saknas.</p>` : "")
       + `<p><i>${last ? "Senast: " + esc(last.typ) + " " + esc(A.dshort(last.d)) + (hist.length > 1 ? " (" + hist.length + " aktiveringar)" : "") + ". " + esc(A.effText(ef)) : "Ingen aktivering gjord än."}</i></p>`);
   }
   if (cand.length > top.length) { rows.push(para(`Och ${cand.length - top.length} till. Alla finns under Sell-through på <a href="${SITE}" style="color:${C.ink}">performance.atemporubato.com</a>.`)); E.push(`<p>Och ${cand.length - top.length} till. Alla finns under Sell-through på <a href="${SITE}">performance.atemporubato.com</a>.</p>`); }
 
-  // par av överdel och underdel, de som ligger längst från målet
-  const fits = (c, types) => types.includes(c.p.typ) && !/\bsuit\b/i.test(c.p.t);
-  const tops = cand.filter((c) => fits(c, A.TOP)), bots = cand.filter((c) => fits(c, A.BOT));
-  const par = []; for (let i = 0; i < Math.min(3, tops.length, bots.length); i++) par.push(tops[i].p.t + " + " + bots[i].p.t);
   if (par.length) E.push("<h2>Kombinera överdel och underdel</h2><ul>" + par.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul><p>De plagg som ligger längst från målet, parade för nyhetsbrev, content eller startsida.</p>");
   if (par.length) { rows.push(h2("Kombinera överdel och underdel")); rows.push(para(par.map(esc).join("<br>"), C.ink)); rows.push(para("De plagg som ligger längst från målet, parade för nyhetsbrev, content eller startsida.")); }
 
   // 2. Uppföljning
+  // en rad per aktivering (ett inlägg eller nyhetsbrev kan gälla flera plagg), med effekten per plagg under
+  const grupper = [];
+  for (const x of vecka) { const k = [x.e.d, x.e.typ, x.e.kalla, x.e.txt].join("|"); let gp = grupper.find((y) => y.k === k); if (!gp) grupper.push(gp = { k, e: x.e, rader: [] }); gp.rader.push(x); }
+  const varifran = (e) => (e.kalla === "logg" ? (e.vem || "loggad") : "från " + e.kalla);
+  const farg = (ef) => (ef && ef.cls === "ok" ? C.ok : ef && ef.cls === "under" ? C.late : C.muted);
   rows.push(h2("Gjort senaste veckan"));
   if (!vecka.length) rows.push(para("Ingen aktivering syns de senaste sju dagarna, varken loggad eller hittad i Shopify, Meta, Instagram eller Klaviyo."));
-  for (const x of vecka) rows.push(`<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};font:14px/1.5 ${F};color:${C.ink}"><b>${esc(x.p.t)}</b> · ${esc(x.e.typ)} ${esc(A.dshort(x.e.d))} <span style="color:${C.muted}">· ${esc(x.e.kalla === "logg" ? (x.e.vem || "loggad") : "från " + x.e.kalla)}${x.e.txt ? " · " + esc(x.e.txt) : ""}</span><br><span style="color:${x.ef && x.ef.cls === "ok" ? C.ok : x.ef && x.ef.cls === "under" ? C.late : C.muted}">${esc(A.effText(x.ef))}</span></td></tr>`);
+  for (const gp of grupper) rows.push(`<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};font:14px/1.5 ${F};color:${C.ink}"><b>${esc(gp.e.typ)} ${esc(A.dshort(gp.e.d))}</b> <span style="color:${C.muted}">· ${esc(varifran(gp.e))}${gp.e.txt ? " · " + esc(gp.e.txt) : ""}</span>${gp.rader.map((x) => `<br>${esc(x.p.t)}: <span style="color:${farg(x.ef)}">${esc(A.effText(x.ef))}</span>`).join("")}</td></tr>`);
 
-  E.push("<h2>Gjort senaste veckan</h2>" + (vecka.length ? "<ul>" + vecka.map((x) => `<li><b>${esc(x.p.t)}</b> · ${esc(x.e.typ)} ${esc(A.dshort(x.e.d))} · ${esc(x.e.kalla === "logg" ? (x.e.vem || "loggad") : "från " + x.e.kalla)}${x.e.txt ? " · " + esc(x.e.txt) : ""}<br>${esc(A.effText(x.ef))}</li>`).join("") + "</ul>" : "<p>Ingen aktivering syns de senaste sju dagarna, varken loggad eller hittad i Shopify, Meta, Instagram eller Klaviyo.</p>"));
+  E.push("<h2>Gjort senaste veckan</h2>" + (vecka.length ? grupper.map((gp) => `<p><b>${esc(gp.e.typ)} ${esc(A.dshort(gp.e.d))}</b> · ${esc(varifran(gp.e))}${gp.e.txt ? " · " + esc(gp.e.txt) : ""}</p><ul>${gp.rader.map((x) => `<li>${esc(x.p.t)}: ${esc(A.effText(x.ef))}</li>`).join("")}</ul>`).join("") : "<p>Ingen aktivering syns de senaste sju dagarna, varken loggad eller hittad i Shopify, Meta, Instagram eller Klaviyo.</p>"));
   if (ejGjorda.length) E.push("<h2>Föreslogs förra veckan, ingen aktivering syns</h2><ul>" + ejGjorda.map((f) => `<li>${esc(f.t)} (${esc(f.label)})</li>`).join("") + "</ul><p>Är något av det gjort? Logga det på sajten, så räknas effekten.</p>");
   if (tidigare.length) E.push("<h2>Effekt av tidigare aktiveringar</h2><ul>" + tidigare.map((x) => `<li><b>${esc(x.p.t)}</b> · ${esc(x.e.typ)} ${esc(A.dshort(x.e.d))}<br>${esc(A.effText(x.ef))}</li>`).join("") + "</ul>");
   if (ejGjorda.length) {

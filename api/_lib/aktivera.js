@@ -60,7 +60,8 @@ function sizes(p, storlekar) {
   let w = st.map((x) => Math.max(0, n(cat[x.s]))), tot = w.reduce((a, b) => a + b, 0), src = p.typ || "kategorin";
   if (tot < 20) { w = st.map((x) => Math.max(0, n(x.u))); tot = w.reduce((a, b) => a + b, 0); src = "produkten"; }
   const lager = st.reduce((s, x) => s + Math.max(0, n(x.l)), 0);
-  if (!tot) return { st, key: [], keyShare: 0, lager, keyL: 0, slut: [], lag: [], src, flag: false };
+  // för lite sålt för att säga vilka storlekar som är nyckelstorlekar (t.ex. kostymer med ett par sålda)
+  if (!tot || (src === "produkten" && tot < 10)) return { st, key: [], keyShare: 0, lager, keyL: 0, slut: [], lag: [], src, flag: false };
   const share = w.map((v) => v / tot), order = st.map((x, i) => i).sort((i, j) => share[j] - share[i]);
   const key = []; let acc = 0;
   for (const i of order) { if (key.length >= 3 || (acc >= 0.55 && key.length >= Math.min(2, st.length - 1))) break; key.push(i); acc += share[i]; }
@@ -110,7 +111,7 @@ function effText(e) {
   if (e.wait) return "Effekten visas tre dagar efter aktiveringen.";
   if (e.rb == null) return "Under lanseringens första dagar, ingen takt att jämföra med. Efter: " + num(e.after) + " sålda på " + e.na + " dagar.";
   const ex = Math.round(e.extra);
-  return "Före " + group(e.rb, 1) + " per dag, efter " + group(e.ra, 1) + " per dag i " + e.na + " dagar" + (e.na < 14 ? " hittills" : "") + ": " + (ex > 0 ? "+" + ex + " enheter" : ex < 0 ? group(ex, 0) + " enheter" : "ingen skillnad") + " mot takten före.";
+  return "Före " + group(e.rb, 1) + " per dag, efter " + group(e.ra, 1) + " per dag i " + e.na + " dagar" + (e.na < 14 ? " hittills" : "") + ": " + (ex > 0 ? "+" + ex : ex < 0 ? group(ex, 0) : "ingen skillnad") + (ex ? (Math.abs(ex) === 1 ? " enhet" : " enheter") : "") + " mot takten före.";
 }
 
 module.exports = { n, pos, group, pct, num, dnum, dshort, dlong, STEG, GIFT_MIN, TOP, BOT, segment, isActive, goal, stats, candidates, action, sizes, sizeFlag, events, effect, effText };
