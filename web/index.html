@@ -186,7 +186,8 @@ table.sell td.prog.ok { color: var(--ok); } table.sell td.prog.under { color: va
 .aktiv > div { min-width: 0; }
 .aktiv .label { display: block; font-weight: 700; margin-bottom: 6px; }
 .aktiv ul { list-style: none; margin: 0; padding: 0; }
-.aktiv li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 2px 18px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.aktiv li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 2px 18px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.aktiv .nm { grid-column: 1 / -1; }
 .aktiv li:first-child { border-top: 0; }
 .aktiv ul.combo li { grid-template-columns: minmax(0, 1fr); }
 .aktiv .nm small { color: var(--muted); margin-left: 8px; font-size: 13px; }
@@ -201,7 +202,7 @@ table.sell td.prog.ok { color: var(--ok); } table.sell td.prog.under { color: va
 .aktiv p.more { margin-top: 8px; font-size: 14px; }
 .aktiv p.akt-off { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 10px; max-width: none; }
 .aktiv p.akt-off b { color: var(--ink); font-weight: 700; }
-@media (max-width: 820px) { .aktiv { grid-template-columns: minmax(0, 1fr); } .aktiv li { grid-template-columns: minmax(0, 1fr) auto; } .aktiv .act { justify-self: start; } }
+@media (max-width: 820px) { .aktiv { grid-template-columns: minmax(0, 1fr); } .aktiv li { grid-template-columns: auto minmax(0, 1fr); } .aktiv .act { grid-column: 1 / -1; justify-self: start; white-space: normal; } }
 table.sell td.under { color: var(--late); }
 table.grid td.hiret { color: var(--late); }
 section.block > p.label { margin: 8px 0 0; color: var(--ink); font-weight: 700; }
@@ -959,7 +960,9 @@ header.top { position: relative; }
     for (const m of D.meta || []) if (m.t === t) out.push({ d: m.fran, till: m.till, typ: "Meta", txt: "Annonsen " + m.ad + ", " + fmt(m.kr, "kr") + " kr " + (m.till !== m.fran ? "till och med " + dshort(m.till) : ""), kalla: "Meta" });
     // inlägg på Instagram och kampanjer i Klaviyo som nämner produkten; en loggad aktivering av samma typ samma dag går före
     for (const a of D.auto || []) if (a.t === t && !out.some((e) => e.kalla === "logg" && e.typ === a.typ && Math.abs(dnum(e.d) - dnum(a.d)) <= 1)) out.push({ d: a.d, typ: a.typ, txt: a.txt || "", kalla: a.kalla, url: /^https:\/\/www\.instagram\.com\//.test(a.url || "") ? a.url : null });
-    return out.sort((a, b) => a.d.localeCompare(b.d) || a.typ.localeCompare(b.typ));
+    // det som hittats automatiskt mer än en vecka före produktens lansering gäller ett annat plagg med liknande namn
+    const L0 = (D.drops || []).filter((d) => (d.produkter || []).some((p) => p.t === t)).map((d) => d.lansering).sort()[0];
+    return out.filter((e) => e.kalla === "logg" || !L0 || dnum(e.d) >= dnum(L0) - 7).sort((a, b) => a.d.localeCompare(b.d) || a.typ.localeCompare(b.typ));
   }
   // takten 14 dagar före en aktivering mot dagarna efter (högst 14), sålda enheter utan gåvor
   function effect(p, L, ev) {

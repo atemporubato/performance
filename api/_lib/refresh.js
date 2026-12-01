@@ -132,7 +132,11 @@ async function sellthrough(doc, q, gql, D) {
 async function sellthroughExtra(doc, q, windsor, D) {
   const errors = [];
   const drops = doc.drops || [], titles = drops.flatMap((d) => (d.produkter || []).map((p) => p.t));
-  const known = new Set(titles.map(norm)), mentions = matcher([...new Set(titles)]);
+  const known = new Set(titles.map(norm)), match = matcher([...new Set(titles)]);
+  // en träff mer än en vecka före produktens lansering gäller ett annat plagg med liknande namn
+  const launch = new Map();
+  for (const d of drops) for (const p of d.produkter || []) if (!launch.has(p.t) || d.lansering < launch.get(p.t)) launch.set(p.t, d.lansering);
+  const mentions = (text, datum) => match(text).filter((t) => !datum || !launch.has(t) || String(datum).slice(0, 10) >= addDays(launch.get(t), -7));
   const first = drops.map((d) => d.lansering).sort()[0] || addDays(D, -365);
   try {
     const st = {};
@@ -157,7 +161,7 @@ async function sellthroughExtra(doc, q, windsor, D) {
         if (r.date < a.fran) a.fran = r.date; if (r.date > a.till) a.till = r.date; a.kr += num(r.spend); ads.set(r.ad_name, a);
       }
       const out = [];
-      for (const a of ads.values()) for (const t of mentions(a.ad)) out.push({ t, ad: a.ad, fran: a.fran, till: a.till, kr: Math.round(a.kr) });
+      for (const a of ads.values()) for (const t of mentions(a.ad, a.till)) out.push({ t, ad: a.ad, fran: a.fran, till: a.till, kr: Math.round(a.kr) });
       doc.meta = out.sort((a, b) => a.fran.localeCompare(b.fran));
     } catch (e) { errors.push("Meta-annonser: " + e.message); }
     // det teamet själva publicerat: inlägg på Instagram och skickade kampanjer i Klaviyo som nämner en produkt
@@ -167,7 +171,7 @@ async function sellthroughExtra(doc, q, windsor, D) {
       const rows = [];
       for (const r of await windsor("instagram", ["date", "media_caption", "media_permalink", "media_product_type"], first, D)) {
         if (!r.media_caption || /STORY|AD/.test(r.media_product_type || "")) continue;
-        for (const t of mentions(r.media_caption)) rows.push({ t, typ: "Content", d: String(r.date).slice(0, 10), kalla: "Instagram", url: /^https:\/\/www\.instagram\.com\//.test(r.media_permalink || "") ? r.media_permalink : null, txt: kort(r.media_caption) });
+        for (const t of mentions(r.media_caption, r.date)) rows.push({ t, typ: "Content", d: String(r.date).slice(0, 10), kalla: "Instagram", url: /^https:\/\/www\.instagram\.com\//.test(r.media_permalink || "") ? r.media_permalink : null, txt: kort(r.media_caption) });
       }
       keep("Instagram", rows);
     } catch (e) { errors.push("Instagram: " + e.message); }
@@ -176,7 +180,7 @@ async function sellthroughExtra(doc, q, windsor, D) {
       for (const r of await windsor("klaviyo", ["campaign", "subject", "sent_at", "status"], first, D)) {
         if (r.status !== "Sent" || !r.sent_at) continue;
         const d = String(r.sent_at).slice(0, 10);
-        for (const t of mentions((r.campaign || "") + " " + (r.subject || ""))) { const k = t + d; if (seen.has(k)) continue; seen.add(k); rows.push({ t, typ: "Nyhetsbrev", d, kalla: "Klaviyo", txt: "Kampanjen " + norm(r.subject || r.campaign) }); }
+        for (const t of mentions((r.campaign || "") + " " + (r.subject || ""), d)) { const k = t + d; if (seen.has(k)) continue; seen.add(k); rows.push({ t, typ: "Nyhetsbrev", d, kalla: "Klaviyo", txt: "Kampanjen " + norm(r.subject || r.campaign) }); }
       }
       keep("Klaviyo", rows);
     } catch (e) { errors.push("Klaviyo-kampanjer: " + e.message); }

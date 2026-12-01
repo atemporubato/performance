@@ -87,7 +87,9 @@ function events(t, D, AKT) {
   for (const e of g.values()) { e.txt = (e.typ === "Gifting" ? "Order med taggen Influencer" : "Order med taggen Giveaway") + (e.sz.length ? ", storlek " + e.sz.join(", ") : ""); out.push(e); }
   for (const m of D.meta || []) if (m.t === t) out.push({ d: m.fran, till: m.till, typ: "Meta", txt: "Annonsen " + m.ad, kalla: "Meta" });
   for (const a of D.auto || []) if (a.t === t && !out.some((e) => e.kalla === "logg" && e.typ === a.typ && Math.abs(dnum(e.d) - dnum(a.d)) <= 1)) out.push({ d: a.d, typ: a.typ, txt: a.txt || "", kalla: a.kalla, url: a.url || null });
-  return out.sort((a, b) => a.d.localeCompare(b.d) || a.typ.localeCompare(b.typ));
+  // det som hittats automatiskt mer än en vecka före produktens lansering gäller ett annat plagg med liknande namn
+  const L0 = (D.drops || []).filter((d) => (d.produkter || []).some((p) => p.t === t)).map((d) => d.lansering).sort()[0];
+  return out.filter((e) => e.kalla === "logg" || !L0 || dnum(e.d) >= dnum(L0) - 7).sort((a, b) => a.d.localeCompare(b.d) || a.typ.localeCompare(b.typ));
 }
 // takten 14 dagar före en aktivering mot dagarna efter (högst 14), sålda enheter utan gåvor
 function effect(p, L, ev) {
