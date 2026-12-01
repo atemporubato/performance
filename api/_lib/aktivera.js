@@ -96,9 +96,9 @@ function effect(p, L, ev) {
   if (a < 0) return null;
   if (a >= len) return { a, wait: true, na: 0 };
   const sum = (i, j) => { let s = 0; for (let k = Math.max(0, i); k < Math.min(len, j); k++) s += n(dag[k]); return s; };
-  const from = Math.max(3, a - 14), nb = Math.max(0, a - from), na = Math.min(14, len - a);
+  const from = Math.max(7, a - 14), nb = Math.max(0, a - from), na = Math.min(14, len - a);
   const before = sum(from, a), after = sum(a, a + na);
-  const rb = nb >= 3 ? Math.max(0, before) / nb : null, ra = after / na; // returer kan ge minus före, takten räknas då som noll
+  const rb = nb >= 5 ? Math.max(0, before) / nb : null, ra = after / na; // returer kan ge minus före, takten räknas då som noll
   const extra = rb == null ? null : after - rb * na;
   const cls = na < 3 || extra == null ? "" : (extra >= 2 && ra >= 1.5 * rb ? "ok" : extra <= -2 ? "under" : "");
   return { a, nb, na, before, after, rb, ra, extra, wait: na < 3, cls };
@@ -106,7 +106,7 @@ function effect(p, L, ev) {
 function effText(e) {
   if (!e) return "";
   if (e.wait) return "Effekten visas tre dagar efter aktiveringen.";
-  if (e.rb == null) return "Första veckan efter lansering, ingen takt att jämföra med. Efter: " + num(e.after) + " sålda på " + e.na + " dagar.";
+  if (e.rb == null) return "Under lanseringens första dagar, ingen takt att jämföra med. Efter: " + num(e.after) + " sålda på " + e.na + " dagar.";
   const ex = Math.round(e.extra);
   return "Före " + group(e.rb, 1) + " per dag, efter " + group(e.ra, 1) + " per dag i " + e.na + " dagar" + (e.na < 14 ? " hittills" : "") + ": " + (ex > 0 ? "+" + ex + " enheter" : ex < 0 ? group(ex, 0) + " enheter" : "ingen skillnad") + " mot takten före.";
 }

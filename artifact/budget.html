@@ -173,7 +173,7 @@ table.sell td.under { color: var(--late); }
 table.grid td.hiret { color: var(--late); }
 section.block > p.label { margin: 8px 0 0; color: var(--ink); font-weight: 700; }
 .stamp { margin: 0; font-size: 13px; color: var(--muted); }
-.curve { margin: 0; max-width: 680px; }
+.curve { margin: 0; max-width: 760px; }
 .curve svg { display: block; width: 100%; height: auto; overflow: visible; }
 .curve .cv-grid { stroke: var(--line); stroke-width: 1; }
 .curve .cv-goal { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 4; }
@@ -265,6 +265,11 @@ a.linkbtn { font-size: inherit; }
 .curve .cv-cf { stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 4 4; fill: none; }
 .curve .cv-ev { stroke: var(--late); stroke-width: 1; opacity: .7; }
 .curve .cv-evt { font-family: var(--f-label); font-size: 8px; letter-spacing: .06em; fill: var(--late); }
+.curve .cv-n1 { font-family: var(--f-label); font-size: 8px; letter-spacing: .05em; text-transform: uppercase; fill: var(--late); }
+.curve .cv-n2 { font-family: var(--f-ui); font-size: 10.5px; fill: var(--ink); }
+.curve.wide { overflow-x: auto; }
+.curve.wide svg { min-width: 600px; }
+.curve .cv-evdot { fill: var(--late); stroke: var(--paper); stroke-width: 1.5; }
 .lybox { display: flex; flex-wrap: wrap; gap: 6px 26px; align-items: baseline; border-left: 3px solid var(--line-strong); padding: 4px 0 4px 12px; font-size: 14px; }
 .lybox .label { font-weight: 700; }
 .lybox .lyn { color: var(--muted); }
@@ -858,10 +863,10 @@ footer.foot { font-size: 14px; color: var(--muted); max-width: 90ch; border-top:
     if (a < 0) return null;
     if (a >= len) return { a, wait: true, na: 0 };
     const sum = (i, j) => { let s = 0; for (let k = Math.max(0, i); k < Math.min(len, j); k++) s += n(dag[k]); return s; };
-    // lanseringens tre första dagar räknas inte in i takten före, de drar upp den
-    const from = Math.max(3, a - 14), nb = Math.max(0, a - from), na = Math.min(14, len - a);
+    // lanseringens första vecka räknas inte in i takten före, den drar upp den; före dag 12 finns för lite att jämföra med
+    const from = Math.max(7, a - 14), nb = Math.max(0, a - from), na = Math.min(14, len - a);
     const before = sum(from, a), after = sum(a, a + na);
-    const rb = nb >= 3 ? Math.max(0, before) / nb : null, ra = after / na; // returer kan ge minus före, takten räknas då som noll
+    const rb = nb >= 5 ? Math.max(0, before) / nb : null, ra = after / na; // returer kan ge minus före, takten räknas då som noll
     const extra = rb == null ? null : after - rb * na;
     const cls = na < 3 || extra == null ? "" : (extra >= 2 && ra >= 1.5 * rb ? "ok" : extra <= -2 ? "under" : "");
     return { a, nb, na, before, after, rb, ra, extra, wait: na < 3, cls };
@@ -869,7 +874,7 @@ footer.foot { font-size: 14px; color: var(--muted); max-width: 90ch; border-top:
   const effText = (e) => {
     if (!e) return "";
     if (e.wait) return "Effekten visas tre dagar efter aktiveringen.";
-    if (e.rb == null) return "Kom under den första veckan efter lansering, så det finns ingen takt att jämföra med. Efter: " + fmt(e.after, "n") + " sålda på " + e.na + " dagar.";
+    if (e.rb == null) return "Kom under lanseringens första dagar, så det finns ingen takt att jämföra med. Efter: " + fmt(e.after, "n") + " sålda på " + e.na + " dagar.";
     const ex = Math.round(e.extra);
     return "Före: " + group(e.rb, 1) + " per dag. Efter: " + group(e.ra, 1) + " per dag i " + e.na + " dagar" + (e.na < 14 ? " hittills" : "") + ", " + (ex > 0 ? "+" + ex + " enheter mot takten före." : ex < 0 ? group(ex, 0) + " enheter mot takten före." : "samma som takten före.");
   };
@@ -1017,38 +1022,72 @@ footer.foot { font-size: 14px; color: var(--muted); max-width: 90ch; border-top:
         h("figcaption", { text: (d.dagar < 90 ? (T.prog == null ? "Heldragen linje: sålt hittills. Prognosen visas från dag 7." : "Heldragen linje: sålt hittills. Streckad: prognos i nuvarande takt fram till dag 90.") : "Sålt de första 90 dagarna, räknat på dagens tillgängliga antal.") + (LY ? " Prickad: " + (LY.kalla === "tag" ? LY.namn : "alla " + LY.typ + " utom NOOS samma period") + " förra året." : "") }));
     };
 
-    // en produkts kurva: sålt utan gåvor, aktiveringarna som lodräta linjer och takten före den senaste aktiveringen som streckad linje
+    // en produkts kurva: sålt utan gåvor, en notering vid varje aktivering, prognosen i nuvarande takt och,
+    // som jämförelse, vart takten före den första aktiveringen hade lett
     const prodCurve = (d, p) => {
       const dag = Array.isArray(p.dag) ? p.dag : null, avail = pos(p.utd) + pos(p.lager);
       if (!dag || !dag.length || !avail) return h("p", { class: "muted", text: "Kurvan per produkt visas när försäljningen per dag är hämtad från Shopify." });
-      const len = dag.length, X = Math.max(90, Math.min(len, 365));
-      const W = 640, H = 188, L = 40, Rr = 120, Tp = 22, B = 26;
-      const x = (dd) => L + (W - L - Rr) * Math.min(X, Math.max(0, dd)) / X, y = (v) => Tp + (H - Tp - B) * (1 - Math.min(1, Math.max(0, v)));
+      const len = dag.length, X = Math.max(90, Math.min(len, 365)), W = 640, L = 40, Rr = 132, B = 26, PH = 150;
       const cum = [0]; for (let i = 0; i < len; i++) cum.push(cum[i] + n(dag[i]));
+      const evs = events(p.t).map((e) => ({ e, ef: effect(p, d.lansering, e) })).filter((o) => o.ef && o.ef.a <= X);
+      const xr = (dd) => L + (W - L - Rr) * Math.min(X, Math.max(0, dd)) / X;
+      // noteringar: datum, typ och effekt på första raden, kommentaren på andra. Läggs i rader så att de inte krockar.
+      const clip = (t, k) => { t = String(t || "").trim(); return t.length > k ? t.slice(0, k - 1).trimEnd() + "…" : t; };
+      const kom = (e) => clip(e.kalla === "Meta" ? "Annons" + (e.till && e.till !== e.d ? " till " + dshort(e.till) : "") : e.kalla === "Shopify" ? (e.n ? fmt(e.n, "n") + " st" : "") + (e.sz && e.sz.length ? ", storlek " + e.sz.join(", ") : "") : e.txt, 34);
+      const lanes = [];
+      const notes = evs.map(({ e, ef }) => {
+        const ex = !ef.wait && ef.extra != null ? Math.round(ef.extra) : null;
+        const t1 = dshort(e.d) + " · " + e.typ + (ex != null ? " · " + (ex > 0 ? "+" : "") + group(ex, 0) : ""), t2 = kom(e);
+        const w = Math.max(t1.length * 5.6, t2.length * 4.9) + 8, px = xr(ef.a), left = px + 5 + w > W - 4;
+        const x0 = left ? px - 5 - w : px + 5, x1 = left ? px - 5 : px + 5 + w;
+        let lane = lanes.findIndex((iv) => iv.every(([a, b]) => x1 < a - 4 || x0 > b + 4));
+        if (lane < 0) { if (lanes.length < 4) { lanes.push([]); lane = lanes.length - 1; } else lane = lanes.length - 1; }
+        lanes[lane].push([x0, x1]);
+        return { e, ef, t1, t2, px, left, lane, cls: ef.cls };
+      });
+      const Tp = 14 + lanes.length * 24, H = Tp + PH + B;
+      const x = xr, y = (v) => Tp + PH * (1 - Math.min(1, Math.max(0, v)));
       const kids = [];
       for (const v of [0, 0.25, 0.5, 0.75, 1]) kids.push(sv("line", { class: "cv-grid", x1: L, x2: W - Rr, y1: y(v), y2: y(v) }), sv("text", { class: "cv-txt", x: L - 6, y: y(v) + 3, "text-anchor": "end" }, group(v * 100, 0) + " %"));
       for (let dd = 0; dd <= X; dd += X > 180 ? 60 : 30) kids.push(sv("text", { class: "cv-txt", x: x(dd), y: H - 8, "text-anchor": "middle" }, "Dag " + dd));
-      kids.push(sv("line", { class: "cv-goal", x1: L, x2: W - Rr, y1: y(g), y2: y(g) }), sv("text", { class: "cv-txt", x: W - Rr + 8, y: y(g) + 3 }, "Mål " + group(mal, 0) + " %"));
-      const evs = events(p.t).map((e) => ({ e, ef: effect(p, d.lansering, e) })).filter((o) => o.ef);
-      let prevX = -99, lane = 0;
-      for (const { e, ef } of evs) {
-        const ex = x(ef.a); lane = ex - prevX < 22 ? lane + 1 : 0; prevX = ex;
-        kids.push(sv("line", { class: "cv-ev", x1: ex, x2: ex, y1: Tp - 4 + lane * 9, y2: H - B }), sv("text", { class: "cv-evt", x: ex + 2, y: Tp - 6 + lane * 9 }, AKT_KORT[e.typ] || "Ö"));
+      kids.push(sv("line", { class: "cv-goal", x1: L, x2: W - Rr, y1: y(g), y2: y(g) }));
+      const nowV = cum[len] / avail, live = len < 90 && len >= 7;
+      const ends = [{ y: y(g), t: "Mål " + group(mal, 0) + " %", c: "cv-txt" }];
+      // takten före den första aktiveringen som går att mäta, dragen fram till dag 90 (eller till i dag för äldre droppar)
+      const first = evs.find((o) => o.ef.rb != null && o.ef.a < len);
+      let utan = null;
+      if (first) {
+        const a = first.ef.a, to = len < 90 ? 90 : len;
+        utan = Math.min(avail, cum[a] + first.ef.rb * (to - a)) / avail;
+        kids.push(sv("path", { class: "cv-cf", d: "M" + x(a).toFixed(1) + " " + y(cum[a] / avail).toFixed(1) + " L" + x(to).toFixed(1) + " " + y(utan).toFixed(1) }));
+        ends.push({ y: y(utan), t: "Utan aktivering " + group(utan * 100, 0) + " %", c: "cv-txt" });
+      }
+      for (const o of notes) {
+        const top = 6 + o.lane * 24, ax = o.left ? o.px - 5 : o.px + 5, anchor = o.left ? "end" : "start";
+        kids.push(sv("line", { class: "cv-ev", x1: o.px, x2: o.px, y1: top, y2: Tp + PH }),
+          sv("text", { class: "cv-n1", x: ax, y: top + 8, "text-anchor": anchor }, o.t1),
+          o.t2 ? sv("text", { class: "cv-n2", x: ax, y: top + 19, "text-anchor": anchor }, o.t2) : null);
       }
       kids.push(sv("path", { class: "cv-act", d: cum.map((u, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(u / avail).toFixed(1)).join(" ") }));
-      const nowV = cum[len] / avail;
+      for (const o of notes) if (o.ef.a <= len) kids.push(sv("circle", { class: "cv-evdot", cx: o.px, cy: y(cum[Math.min(len, o.ef.a)] / avail), r: 3 }));
       kids.push(sv("circle", { class: "cv-dot", cx: x(len), cy: y(nowV), r: 3.5 }));
-      // takten före senaste mätbara aktivering, fram till i dag
-      const lastM = evs.filter((o) => o.ef.rb != null && !o.ef.wait).pop();
-      let cfTxt = "";
-      if (lastM) {
-        const a = lastM.ef.a, end = len, cfEnd = (cum[a] + lastM.ef.rb * (end - a)) / avail;
-        kids.push(sv("path", { class: "cv-cf", d: "M" + x(a).toFixed(1) + " " + y(cum[a] / avail).toFixed(1) + " L" + x(end).toFixed(1) + " " + y(cfEnd).toFixed(1) }));
-        cfTxt = " Nu " + group(nowV * 100, 0) + " % mot " + group(cfEnd * 100, 0) + " % om takten före " + lastM.e.typ.toLowerCase() + " " + dshort(lastM.e.d) + " hade hållit.";
-      }
-      kids.push(sv("text", { class: "cv-end", x: W - Rr + 8, y: Math.abs(y(nowV) - y(g)) < 14 ? y(nowV) + (y(nowV) > y(g) ? 14 : -6) : y(nowV) + 4 }, "Nu " + group(nowV * 100, 0) + " %"));
-      return h("figure", { class: "curve" }, sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": p.t + ": " + group(nowV * 100, 0) + " % sålt efter " + len + " dagar." + cfTxt }, ...kids),
-        h("figcaption", { text: "Heldragen linje: " + p.t + ", sålt utan gåvor delat med tillgängligt antal. Röda linjer: aktiveringar (" + [...new Set(evs.map((o) => o.e.typ))].map((t) => AKT_KORT[t] + " = " + t.toLowerCase()).join(", ") + "). " + (lastM ? "Streckad grå: takten de 14 dagarna före den senaste aktiveringen." + cfTxt : evs.length ? "" : "Inga aktiveringar ännu.") }));
+      let prog = null;
+      if (live) {
+        prog = n(proj(p, len).units) / avail;
+        kids.push(sv("path", { class: "cv-prog", d: "M" + x(len).toFixed(1) + " " + y(nowV).toFixed(1) + " L" + x(90).toFixed(1) + " " + y(prog).toFixed(1) }), sv("circle", { class: "cv-dot", cx: x(90), cy: y(prog), r: 2.5 }));
+        ends.push({ y: y(prog), t: "Prognos " + group(prog * 100, 0) + " %", c: "cv-end " + (prog >= g ? "ok" : "under") });
+        kids.push(sv("text", { class: "cv-txt", x: x(len) - 6, y: y(nowV) - 7, "text-anchor": "end" }, "Nu " + group(nowV * 100, 0) + " %"));
+      } else ends.push({ y: y(nowV), t: (len >= 90 ? "Nu " : "Dag " + len + ": ") + group(nowV * 100, 0) + " %", c: "cv-end" });
+      // etiketterna till höger får inte ligga på varandra
+      ends.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+      for (const e of ends) kids.push(sv("text", { class: e.c, x: W - Rr + 8, y: e.y + 4 }, e.t));
+      const mot = utan != null ? (live ? prog : nowV) - utan : null, enh = mot != null ? Math.round(mot * avail) : null;
+      const slut = utan == null ? (evs.length ? "Aktiveringarna kom under lanseringens första dagar, så det finns ingen takt före att jämföra med." : "Inga aktiveringar ännu.")
+        : (live ? "Prognosen dag 90 är " + group(prog * 100, 0) + " %, mot " + group(utan * 100, 0) + " % i takten före " + first.e.typ.toLowerCase() + " " + dshort(first.e.d) : "Nu " + group(nowV * 100, 0) + " %, mot " + group(utan * 100, 0) + " % om takten före " + first.e.typ.toLowerCase() + " " + dshort(first.e.d) + " hade hållit")
+          + ": " + (enh > 0 ? "+" + group(enh, 0) : group(enh, 0)) + " enheter.";
+      return h("figure", { class: "curve wide" }, sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": p.t + ": " + group(nowV * 100, 0) + " % sålt efter " + len + " dagar. " + notes.map((o) => o.t1 + (o.t2 ? ", " + o.t2 : "")).join(". ") + (notes.length ? ". " : "") + slut }, ...kids),
+        h("figcaption", { text: "Heldragen linje: sålt hittills, utan gåvor, av tillgängligt antal. " + (live ? "Streckad svart: prognos i nuvarande takt. " : "") + (utan != null ? "Streckad grå: dit takten före aktiveringarna hade lett. " : "") + (notes.length ? "Röda linjer: aktiveringar, med enheter mot takten före när det går att mäta. " : "") + slut }));
     };
     const curveBar = (d, ps) => {
       const sel = UI.curve[d.id];
@@ -1174,7 +1213,7 @@ footer.foot { font-size: 14px; color: var(--muted); max-width: 90ch; border-top:
       h("li", null, h("b", { text: "Dag 90" }), " = faktiskt utfall för drops som passerat 90 dagar. För yngre drops är det en prognos i kursiv: sålt hittills plus säljtakten de senaste 14 dagarna gånger de dagar som återstår, som mest tillgängligt antal. Mellan dag 7 och 14 används takten sedan lansering. Takten brukar avta, så prognosen är snarare hög än låg."),
       h("li", null, h("b", { text: "Behöver aktiveras" }), " = produkter som ligger ute i butiken, har lager kvar och hamnar under målet i nuvarande takt, sorterade efter hur många enheter som saknas. Förslaget trappas upp efter prognosen för dag 90: minst " + group(mal * STEG[0], 0) + " % ger lyft i kanalerna, minst " + group(mal * STEG[1], 0) + " % segmenterat nyhetsbrev, minst " + group(mal * STEG[2], 0) + " % nyhetsbrev och content-push, och under det även gifting om minst " + GIFT_MIN + " enheter finns i lager. Saknas färre än 4 enheter föreslås bara lyft i kanalerna. Segmentet för nyhetsbrevet följer produkttypen. För drops äldre än 90 dagar jämförs sell-through hittills med målet, NOOS räknas inte med, och förslaget blir nyhetsbrev nästa säsong eller utförsäljning. Kostymer paras inte ihop med byxor."),
       h("li", null, h("b", { text: "Nyckelstorlekar" }), " = de två till tre storlekar som tillsammans står för minst 55 % av försäljningen i produkttypen senaste året, bland de storlekar produkten finns i. Flaggan visas när en nyckelstorlek är slut, eller när nyckelstorlekarna är mindre än hälften så stor del av lagret som av försäljningen. Öppna en produkt för att se storlekarna."),
-      h("li", null, h("b", { text: "Aktiveringar" }), " loggas av teamet med knappen Logga aktivering. Fyra saker kommer in automatiskt: gifting och giveaways från ordrar med taggen Influencer eller Giveaway i Shopify, Meta-annonser när annonsnamnet innehåller produktens namn och färg (till exempel \"IMG | R Shirt Indigo Denim\"), inlägg på Instagram när bildtexten nämner produkten och färgen, och skickade Klaviyo-kampanjer när kampanjnamnet eller ämnesraden gör det. Ett nyhetsbrev där plagget bara finns med i innehållet, och stories, behöver loggas för hand. Effekten är takten de 14 dagarna före mot dagarna efter, högst 14, räknat utan gåvor. Lanseringens tre första dagar räknas inte in i takten före, och en aktivering den första veckan får ingen jämförelse. Grönt när det sålt minst två enheter mer än takten före och takten ökat minst 50 %."),
+      h("li", null, h("b", { text: "Aktiveringar" }), " loggas av teamet med knappen Logga aktivering. Fyra saker kommer in automatiskt: gifting och giveaways från ordrar med taggen Influencer eller Giveaway i Shopify, Meta-annonser när annonsnamnet innehåller produktens namn och färg (till exempel \"IMG | R Shirt Indigo Denim\"), inlägg på Instagram när bildtexten nämner produkten och färgen, och skickade Klaviyo-kampanjer när kampanjnamnet eller ämnesraden gör det. Ett nyhetsbrev där plagget bara finns med i innehållet, och stories, behöver loggas för hand. Effekten är takten de 14 dagarna före mot dagarna efter, högst 14, räknat utan gåvor. Lanseringens första vecka räknas inte in i takten före, och en aktivering före dag 12 får ingen jämförelse. Grönt när det sålt minst två enheter mer än takten före och takten ökat minst 50 %."),
       h("li", null, h("b", { text: "Förra året" }), " = droppen med samma namn ett år tidigare (taggen med året minus ett, till exempel AW25DROP2), med lanseringen där försäljningen startade. Finns ingen sådan drop jämförs med produkttypen som dominerar droppen, utom NOOS, från samma datum förra året. Sell-through räknas som sålt delat med sålt plus lager dag 90."),
       h("li", null, h("b", { text: "Tillgängligt" }), " = sålt sedan lansering plus dagens lagersaldo i Shopify. För NOOS och re-stock räknas alltså även lager som fanns före droppen."),
       h("li", null, h("b", { text: "Klass" }), ": NOOS har taggen NOOS. Nyhet är en produkt som skapades i Shopify högst 180 dagar före droppen. Övriga är Seasonal re-stock."),
