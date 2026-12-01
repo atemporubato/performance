@@ -274,8 +274,8 @@ table.sizes { border-collapse: collapse; font-size: 14px; font-variant-numeric: 
 table.sizes th, table.sizes td { padding: 4px 10px 4px 0; text-align: right; border-bottom: 1px solid var(--line); font-weight: 400; }
 table.sizes th:first-child, table.sizes td:first-child { text-align: left; }
 table.sizes thead th { font-family: var(--f-label); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-table.sizes tr.key td { font-weight: 700; }
-table.sizes tr.out td { color: var(--late); }
+table.sizes .keynote { color: var(--muted); font-size: 12px; margin-left: 8px; }
+table.sizes tr.out td, table.sizes tr.out .keynote { color: var(--late); }
 ol.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 ol.hist li { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; align-items: baseline; }
 ol.hist li:first-child { border-top: 0; }
@@ -1176,9 +1176,9 @@ header.top { position: relative; }
       const z = sizes(p), ev = events(p.t);
       const left = h("div", null, h("span", { class: "label", text: "Storlekar" }));
       if (z) {
-        left.append(h("div", { class: "sizewrap" }, h("table", { class: "sizes" }, h("thead", null, h("tr", null, ...["Storlek", "Sålt", "I lager", "Säljandel"].map((x) => h("th", { scope: "col", text: x })))),
-          h("tbody", null, ...z.st.map((x, k) => h("tr", { class: [z.key.includes(k) ? "key" : "", z.key.includes(k) && n(x.l) <= 0 ? "out" : ""].join(" ").trim() || null },
-            h("td", null, x.s, z.key.includes(k) ? h("span", { class: "chip" + (n(x.l) <= 0 ? " warn" : ""), text: "nyckel" }) : null), h("td", { text: fmt(x.u, "n") }), h("td", { text: fmt(x.l, "n") }), h("td", { text: z.share[k] == null ? "–" : fmt(z.share[k], "pct") })))))));
+        left.append(h("div", { class: "sizewrap" }, h("table", { class: "sizes" }, h("thead", null, h("tr", null, ...["Storlek", "I lager", "Sålt", "Säljandel"].map((x) => h("th", { scope: "col", text: x })))),
+          h("tbody", null, ...z.st.map((x, k) => h("tr", { class: n(x.l) <= 0 ? "out" : null },
+            h("td", null, x.s, z.key.includes(k) ? h("small", { class: "keynote", text: "nyckelstorlek" }) : null), h("td", { text: n(x.l) <= 0 ? "Slut" : fmt(x.l, "n") }), h("td", { text: fmt(x.u, "n") }), h("td", { text: z.share[k] == null ? "–" : fmt(z.share[k], "pct") })))))));
         left.append(z.flag ? h("p", { class: "flag" }, h("b", { text: sizeFlag(z) }), " Prognosen räknar på hela lagret och blir för hög när storlekarna som säljer saknas.")
           : h("p", { text: z.key.length ? "Nyckelstorlekarna " + z.key.map((k) => z.st[k].s).join(", ") + " finns i lager. Säljandelen är storlekens del av försäljningen i " + z.src + " senaste året." : "Ingen försäljning att räkna nyckelstorlekar på ännu." }));
       } else left.append(h("p", { text: Array.isArray(p.st) ? "En storlek." : "Lager per storlek hämtas vid nästa uppdatering." }));
