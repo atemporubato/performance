@@ -9,26 +9,10 @@
 
 const R = require("./_lib/refresh");
 const FX = require("./_lib/fortnox");
+const M = require("./_lib/mandag");
 const COLL = "budget2027";
 const API = "2025-10"; // shopifyqlQuery kräver 2025-10 eller senare
-const env = (k) => { const v = process.env[k]; if (!v) throw new Error("Saknar miljövariabel " + k); return v; };
-
-async function sb(path, opts = {}) {
-  const { headers: extra, ...rest } = opts;
-  const res = await fetch(env("SUPABASE_URL") + "/rest/v1/" + path, Object.assign({ headers: Object.assign({ apikey: env("SUPABASE_SECRET_KEY"), Authorization: "Bearer " + env("SUPABASE_SECRET_KEY"), "Content-Type": "application/json" }, extra || {}) }, rest));
-  const text = await res.text();
-  if (!res.ok) throw new Error("Supabase " + res.status + ": " + text.slice(0, 300));
-  return text ? JSON.parse(text) : null;
-}
-async function isAdmin(token) {
-  if (!token) return false;
-  const res = await fetch(env("SUPABASE_URL") + "/auth/v1/user", { headers: { apikey: env("SUPABASE_PUBLISHABLE_KEY"), Authorization: "Bearer " + token } });
-  if (!res.ok) return false;
-  const u = await res.json();
-  if (!u || !/@atemporubato\.com$/i.test(u.email || "")) return false;
-  const rows = await sb("anvandare?select=roll&id=eq." + encodeURIComponent(u.id));
-  return !!(rows && rows[0] && rows[0].roll === "admin");
-}
+const { env, sb, isAdmin } = require("./_lib/supa");
 
 /* ---------- Shopify Admin (client credentials, samma app som PLM) ---------- */
 let tokenCache = null;
@@ -77,7 +61,7 @@ module.exports = async (req, res) => {
     if (!ok) { res.status(401).json({ error: "Ingen behörighet" }); return; }
 
     const D = R.stockholmDate();
-    const rows = await sb(`performance?select=id,data&collection=eq.${COLL}&id=in.(sellthrough,lager,utfall,bokforing)`);
+    const rows = await sb(`performance?select=id,data&collection=eq.${COLL}&id=in.(sellthrough,lager,utfall,bokforing,mandagsmail)`);
     const docs = Object.fromEntries(rows.map((r) => [r.id, r.data]));
     const out = { datum: D, uppdaterat: [], fel: [] };
     const save = async (id, data) => { await sb(`performance?collection=eq.${COLL}&id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ data }) }); out.uppdaterat.push(id); };
@@ -112,6 +96,24 @@ module.exports = async (req, res) => {
         out.uppdaterat.push("bokforing");
       } catch (e) { out.fel.push("bokforing: " + e.message); }
     } else out.fel.push("bokforing: Fortnox är inte kopplat än (FORTNOX_CLIENT_ID, FORTNOX_CLIENT_SECRET, FORTNOX_TENANT_ID)");
+    // Måndagar: mailet med veckans aktiveringar, efter att siffrorna är hämtade. Skickas en gång per vecka.
+    if (docs.sellthrough && new Date(D + "T12:00:00Z").getUTCDay() === 1) {
+      try {
+        const prev = docs.mandagsmail || {}, vecka = M.weekKey(D), cfg = M.config();
+        let akt = [];
+        try { akt = await sb("aktivering?select=produkt,typ,datum,kommentar,antal,skapad_namn&order=datum"); } catch (e) { out.fel.push("måndagsmail: tabellen aktivering går inte att läsa"); }
+        // förra måndagens förslag följs upp i mailet; körs uppdateringen om samma måndag används samma lista igen
+        const roll = prev.vecka !== vecka, skicka = cfg.aktivt && prev.skickad !== vecka;
+        const fg = roll ? { forslag: prev.forslag, datum: prev.datum } : { forslag: prev.forra, datum: prev.forraDatum };
+        if (roll || skicka) {
+          const mail = M.build(docs.sellthrough, akt, fg, D);
+          const doc = { vecka, datum: D, forslag: mail.forslag, forra: fg.forslag || null, forraDatum: fg.datum || null, skickad: prev.skickad || null };
+          if (skicka) { await M.send(cfg.till, mail.subject, mail.html); doc.skickad = vecka; out.uppdaterat.push("måndagsmail till " + cfg.till.length); }
+          await sb("performance", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ collection: COLL, id: "mandagsmail", data: doc }) });
+        }
+        if (!cfg.aktivt) out.fel.push("måndagsmail: inte skickat, saknar " + (cfg.saknas.join(", ") || "giltiga adresser i MAIL_TILL"));
+      } catch (e) { out.fel.push("måndagsmail: " + e.message); }
+    }
     console.log(JSON.stringify(out));
     res.status(out.fel.length && !out.uppdaterat.length ? 500 : 200).json(out);
   } catch (e) {

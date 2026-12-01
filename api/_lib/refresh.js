@@ -20,15 +20,31 @@ const NOGIFT = "order_tags NOT CONTAINS 'Influencer' AND order_tags NOT CONTAINS
 const GIFTTAGS = [["Influencer", "Gifting"], ["Giveaway", "Giveaway"]];
 const lyTagOf = (tag) => tag.replace(/(\d\d)/, (m) => String(+m - 1).padStart(2, "0"));
 const toks = (s) => norm(s).toLowerCase().replace(/["'’”“]/g, "").split(/[^a-z0-9åäöéü]+/).filter((x) => x && !["in", "the", "and", "of", "a", "i"].includes(x));
-// Meta-annonser namngivna efter en produkt, t.ex. "AW26P2 | IMG | R Shirt Indigo Denim | v1": stilens första ord (och ett ord till om det är kort) och minst hälften av färgorden ska finnas i annonsnamnet
-function adMatches(ad, titles) {
-  const A = new Set(toks(ad));
-  return titles.filter((t) => {
-    const i = t.search(/ in /i), s = toks(i < 0 ? t : t.slice(0, i)), c = i < 0 ? [] : toks(t.slice(i + 4));
-    if (!s.length || !A.has(s[0])) return false;
-    if (s[0].length < 6 && s.length > 1 && s.filter((x) => A.has(x)).length < 2) return false;
-    return !c.length || c.filter((x) => A.has(x)).length >= Math.ceil(c.length / 2);
-  });
+/* Vilka produkter nämns i en text (annonsnamn i Meta, bildtext på Instagram, kampanjnamn och ämnesrad i Klaviyo)?
+   Titlar är "Stil in Färg". Stilen ska finnas i texten: alla stilens ord, eller ett namn som bara den stilen har
+   ("Geelongora", "Roper"; inte material och plaggord). Finns stilen i flera färger ska texten ha ett färgord som
+   skiljer produkten från vart och ett av syskonen, annars minst hälften av färgorden. */
+const GENERIC = new Set("cotton linen wool silk cashmere denim suede leather flannel tweed moleskin corduroy twill oxford chambray mohair alpaca camelhair shetland merino cable brushed heavy light woven classic standard single double breasted pleat pocket crew neck roll turtleneck shirt coat jacket suit slack trouser chino jean belt polo cardigan blazer knit weight dress short long sleeve".split(" "));
+const ALIAS = { cord: "corduroy", cords: "corduroy", mole: "moleskin", chalkstripe: "chalk stripe", pinstripe: "pin stripe", gray: "grey", tee: "t shirt" };
+const stem = (w) => (w.length >= 5 && w.endsWith("s") ? w.slice(0, -1) : w);
+const mtoks = (s) => toks(toks(s).map((w) => ALIAS[w] || w).join(" ")).map(stem);
+function matcher(titles) {
+  const P = titles.map((t) => { const i = t.search(/ in /i); return { t, s: mtoks(i < 0 ? t : t.slice(0, i)), c: i < 0 ? [] : mtoks(t.slice(i + 4)) }; });
+  const styles = new Map(); // stilord -> antal olika stilar som har det
+  const byStyle = new Map();
+  for (const p of P) { const k = p.s.join(" "); if (!byStyle.has(k)) { byStyle.set(k, []); for (const w of new Set(p.s)) styles.set(w, (styles.get(w) || 0) + 1); } byStyle.get(k).push(p); }
+  return (text) => {
+    const words = mtoks(text), W = new Set(words), sq = " " + words.join(" ") + " ";
+    const has = (w) => (w.length < 4 ? W.has(w) : sq.includes(w));
+    return P.filter((p) => {
+      if (!p.s.length) return false;
+      if (!p.s.every(has) && !p.s.some((w) => w.length >= 5 && !GENERIC.has(w) && styles.get(w) === 1 && has(w))) return false;
+      if (!p.c.length) return true;
+      const sib = byStyle.get(p.s.join(" ")).filter((x) => x !== p);
+      if (!sib.length) return p.c.filter(has).length >= Math.ceil(p.c.length / 2);
+      return sib.every((x) => { const d = p.c.filter((w) => !x.c.includes(w)); return !d.length || d.some(has); });
+    }).map((p) => p.t);
+  };
 }
 const CHANNELS = { "Organic Search": "Organisk sök", Email: "Mejl", Direct: "Direkt", Referral: "Hänvisning", "Paid Social": "Betald social", "Organic Social": "Organisk social", "Paid Search": "Betald sök", Unassigned: "Ej tilldelad" };
 
@@ -116,7 +132,7 @@ async function sellthrough(doc, q, gql, D) {
 async function sellthroughExtra(doc, q, windsor, D) {
   const errors = [];
   const drops = doc.drops || [], titles = drops.flatMap((d) => (d.produkter || []).map((p) => p.t));
-  const known = new Set(titles.map(norm));
+  const known = new Set(titles.map(norm)), mentions = matcher([...new Set(titles)]);
   const first = drops.map((d) => d.lansering).sort()[0] || addDays(D, -365);
   try {
     const st = {};
@@ -141,9 +157,29 @@ async function sellthroughExtra(doc, q, windsor, D) {
         if (r.date < a.fran) a.fran = r.date; if (r.date > a.till) a.till = r.date; a.kr += num(r.spend); ads.set(r.ad_name, a);
       }
       const out = [];
-      for (const a of ads.values()) for (const t of adMatches(a.ad, titles)) out.push({ t, ad: a.ad, fran: a.fran, till: a.till, kr: Math.round(a.kr) });
+      for (const a of ads.values()) for (const t of mentions(a.ad)) out.push({ t, ad: a.ad, fran: a.fran, till: a.till, kr: Math.round(a.kr) });
       doc.meta = out.sort((a, b) => a.fran.localeCompare(b.fran));
     } catch (e) { errors.push("Meta-annonser: " + e.message); }
+    // det teamet själva publicerat: inlägg på Instagram och skickade kampanjer i Klaviyo som nämner en produkt
+    const keep = (kalla, rows) => { doc.auto = (doc.auto || []).filter((x) => x.kalla !== kalla).concat(rows).sort((a, b) => a.d.localeCompare(b.d)); };
+    const kort = (x) => { const v = norm(x).replace(/\s*#\w+/g, "").replace(/^Rubato\s*[-–]\s*/i, ""); return v.length > 110 ? v.slice(0, 107).trimEnd() + "…" : v; };
+    try {
+      const rows = [];
+      for (const r of await windsor("instagram", ["date", "media_caption", "media_permalink", "media_product_type"], first, D)) {
+        if (!r.media_caption || /STORY|AD/.test(r.media_product_type || "")) continue;
+        for (const t of mentions(r.media_caption)) rows.push({ t, typ: "Content", d: String(r.date).slice(0, 10), kalla: "Instagram", url: /^https:\/\/www\.instagram\.com\//.test(r.media_permalink || "") ? r.media_permalink : null, txt: kort(r.media_caption) });
+      }
+      keep("Instagram", rows);
+    } catch (e) { errors.push("Instagram: " + e.message); }
+    try {
+      const rows = [], seen = new Set();
+      for (const r of await windsor("klaviyo", ["campaign", "subject", "sent_at", "status"], first, D)) {
+        if (r.status !== "Sent" || !r.sent_at) continue;
+        const d = String(r.sent_at).slice(0, 10);
+        for (const t of mentions((r.campaign || "") + " " + (r.subject || ""))) { const k = t + d; if (seen.has(k)) continue; seen.add(k); rows.push({ t, typ: "Nyhetsbrev", d, kalla: "Klaviyo", txt: "Kampanjen " + norm(r.subject || r.campaign) }); }
+      }
+      keep("Klaviyo", rows);
+    } catch (e) { errors.push("Klaviyo-kampanjer: " + e.message); }
   }
   for (const dr of drops) {
     if (dr.ly && dr.ly.v === 1) continue;
@@ -292,4 +328,4 @@ async function utfall(doc, q, windsor, D) {
   return { doc, errors };
 }
 
-module.exports = { sellthrough, sellthroughExtra, lastYear, adMatches, lager, utfall, table, stockholmDate, norm };
+module.exports = { sellthrough, sellthroughExtra, lastYear, matcher, lager, utfall, table, stockholmDate, norm };

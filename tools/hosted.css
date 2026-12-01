@@ -7,5 +7,17 @@
 .perf-btn { font: inherit; padding: 10px 16px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
 .perf-btn:disabled { opacity: .6; cursor: default; }
 header.top { position: relative; }
-.perf-logout { position: absolute; top: 0; right: 0; font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); cursor: pointer; }
-.perf-logout[hidden] { display: none; }
+.perf-tools { position: absolute; top: 0; right: 0; display: flex; gap: 8px; }
+.perf-logout, .perf-mail { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); cursor: pointer; }
+.perf-logout[hidden], .perf-mail[hidden] { display: none; }
+@media (max-width: 560px) { header.top { padding-top: 36px; } .perf-tools { left: 0; right: auto; } }
+.perf-mailview { position: fixed; inset: 0; z-index: 45; background: color-mix(in srgb, var(--ink) 35%, transparent); display: grid; place-items: center; padding-block: max(16px, env(safe-area-inset-top, 0px)) 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.perf-mailview[hidden] { display: none; }
+.perf-mailcard { background: var(--paper); border: 1px solid var(--ink); width: 100%; max-width: 760px; height: 100%; max-height: 900px; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.perf-mailhead { display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; align-items: start; padding: 16px 18px; border-bottom: 1px solid var(--line-strong); }
+.perf-mailhead h2 { margin: 0; font-family: var(--f-display); font-size: 22px; }
+.perf-mailhead p { margin: 4px 0 0; font-size: 14px; color: var(--muted); max-width: 52ch; }
+.perf-mailbtns { display: flex; gap: 8px; }
+.perf-mailbtns button { font-family: var(--f-label); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 8px 12px; border: 1px solid var(--ink); background: none; color: var(--ink); cursor: pointer; }
+.perf-mailbtns button:disabled { opacity: .5; cursor: default; }
+.perf-mailcard iframe { width: 100%; height: 100%; border: 0; background: #F8F7F0; }

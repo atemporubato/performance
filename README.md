@@ -15,6 +15,7 @@ Samma princip som PLM: artefakten är kod, sajten är data. Elliot utvecklar sid
 - `artifact/budget.html` sidan som den ser ut i Claude.
 - `web/` det som publiceras. `index.html` är byggd (ändra inte för hand), `platform.js` datalagret, `config.js` publik nyckel (samma Supabase-projekt som PLM).
 - `api/uppdatera.js` daglig uppdatering kl. 05.00 svensk vintertid, 06.00 sommartid (Vercel cron i UTC, se `vercel.json`). Uppdaterar dokumenten `sellthrough`, `lager` och `utfall` från Shopify och Windsor.ai, och `bokforing` från Fortnox. Admin kan köra den för hand: `/api/uppdatera?token=<Supabase-token>`.
+- `api/mandag.js` och `api/_lib/mandag.js` måndagsmailet: veckans produkter att aktivera med förslag per kanal, och uppföljning av förra veckans aktiveringar. Skickas av `api/uppdatera.js` på måndagar efter att siffrorna hämtats, en gång per vecka. Admin kan förhandsvisa och skicka ett test till sig själv med knappen Måndagsmail på sajten. `api/_lib/aktivera.js` är samma räkning som sidans sell-through-flik och ska ändras när reglerna på sidan ändras.
 - `api/fortnox.js` engångsgodkännande av Fortnox-integrationen, visar företagets TenantId.
 - `api/_lib/fortnox.js` hämtar periodsaldon per konto (SIE typ 2) för innevarande och förra räkenskapsåret.
 - `api/_lib/refresh.js` logiken för uppdateringen.
@@ -33,7 +34,8 @@ Allt ligger i PLM:s Supabase-projekt men i en egen tabell, så PLM påverkas int
 ## Sell-through: storlekar, aktiveringar och förra året
 
 - Lager och sålt per storlek, sålt per dag utan gåvor (ordrar taggade Influencer eller Giveaway räknas bort) och storlekarnas andel av försäljningen per produkttyp senaste året hämtas varje morgon till `sellthrough`.
-- Gifting och giveaways läses från ordrar med taggen Influencer respektive Giveaway i Shopify. Meta-annonser kopplas till en produkt när annonsnamnet innehåller produktens namn och minst hälften av färgorden, t.ex. `AW26P2 | IMG | R Shirt Indigo Denim`.
+- Det teamet gör hittas automatiskt där det går, bara genom att läsa: gifting och giveaways från ordrar med taggen Influencer respektive Giveaway i Shopify, Meta-annonser på annonsnamnet (t.ex. `AW26P2 | IMG | R Shirt Indigo Denim`), Instagram-inlägg på bildtexten och skickade Klaviyo-kampanjer på kampanjnamn och ämnesrad (de tre sista via Windsor.ai). Matchningen finns i `matcher()` i `api/_lib/refresh.js`: stilens namn och ett färgord som skiljer produkten från syskonen ska finnas i texten. Allt annat loggas för hand i tabellen `aktivering`.
+- Sajten ändrar aldrig något i Shopify, Meta, Instagram eller Klaviyo. Den läser.
 - Förra årets motsvarande drop: taggen med året minus ett (AW26DROP2 → AW25DROP2). Finns den inte jämförs med droppens största produkttyp utom NOOS, från samma datum förra året. Räknas en gång per drop och sparas i `drops[].ly`.
 
 ## Miljövariabler (Vercel)
@@ -46,3 +48,6 @@ Allt ligger i PLM:s Supabase-projekt men i en egen tabell, så PLM påverkas int
 | CRON_SECRET | Ett nytt, långt slumpat värde |
 | FORTNOX_CLIENT_ID, FORTNOX_CLIENT_SECRET | Fortnox Developer Portal → integrationen Rubato Performance |
 | FORTNOX_TENANT_ID | Visas efter godkännandet på /api/fortnox |
+| RESEND_API_KEY | resend.com → API Keys, efter att domänen atemporubato.com är verifierad där |
+| MAIL_FRAN | Avsändare, t.ex. `Rubato Performance <performance@atemporubato.com>` |
+| MAIL_TILL | Mottagare av måndagsmailet, adresser med komma emellan |

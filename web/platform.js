@@ -85,6 +85,39 @@ const aktiv = {
 
 window.claude = { use: async (name) => (name === "db" ? db : name === "user" ? user : name === "aktiv" ? aktiv : null) };
 
+// Admin kan förhandsvisa måndagsmailet och skicka ett test till sig själv. Det riktiga utskicket görs av servern på måndagar.
+function mailPreview() {
+  const btn = $("perfMail"), view = $("perfMailView"), info = $("perfMailInfo"), test = $("perfMailTest");
+  if (!btn || !view) return;
+  const call = async (method, q) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch("/api/mandag" + (q || ""), { method, headers: { Authorization: "Bearer " + (session ? session.access_token : "") } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || "Fel " + res.status);
+    return body;
+  };
+  const close = () => { view.hidden = true; $("perfMailFrame").srcdoc = ""; document.body.style.overflow = ""; btn.focus(); };
+  btn.hidden = false;
+  btn.addEventListener("click", async () => {
+    view.hidden = false; document.body.style.overflow = "hidden"; info.textContent = "Hämtar…"; test.disabled = true; $("perfMailClose").focus();
+    try {
+      const m = await call("GET");
+      $("perfMailFrame").srcdoc = m.html;
+      info.textContent = "Ämne: " + m.subject + ". " + (m.aktivt ? "Skickas måndagar till " + m.mottagare + " mottagare." : "Utskicket är inte påslaget än, saknar " + (m.saknas.join(", ") || "adresser i MAIL_TILL") + ".") + (m.info ? " " + m.info : "");
+      test.disabled = m.saknas.includes("RESEND_API_KEY") || m.saknas.includes("MAIL_FRAN");
+    } catch (e) { info.textContent = "Kunde inte hämta mailet. " + e.message; }
+  });
+  test.addEventListener("click", async () => {
+    test.disabled = true;
+    try { const r = await call("POST", "?test=1"); info.textContent = "Testmail skickat till " + r.till + "."; }
+    catch (e) { info.textContent = "Kunde inte skicka. " + e.message; }
+    test.disabled = false;
+  });
+  $("perfMailClose").addEventListener("click", close);
+  view.addEventListener("click", (e) => { if (e.target === view) close(); });
+  view.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+}
+
 async function start() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) {
@@ -105,6 +138,7 @@ async function start() {
   }
   const { data } = await supabase.from("anvandare").select("roll").eq("id", me.id).maybeSingle();
   roll = data ? data.roll : null;
+  if (roll === "admin") mailPreview();
   const out = $("perfLogout");
   if (out) { out.hidden = false; out.title = me.email || ""; out.addEventListener("click", async () => { await supabase.auth.signOut(); location.reload(); }); }
   supabase.channel("performance").on("postgres_changes", { event: "*", schema: "public", table: "performance" }, refresh)

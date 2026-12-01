@@ -31,7 +31,7 @@ page = rep(page, '"Budgeten är inte ifylld ännu", "Databasen saknar budgetens 
   '"Budgeten är inte ifylld ännu", "Databasen saknar budgetens underlag, eller så har ditt konto inte läsbehörighet. Hör av dig till Elliot');
 
 // Utloggning i sidhuvudet.
-page = rep(page, '  <header class="top">\n', '  <header class="top">\n    <button class="perf-logout" id="perfLogout" type="button" hidden>Logga ut</button>\n');
+page = rep(page, '  <header class="top">\n', '  <header class="top">\n    <div class="perf-tools"><button class="perf-mail" id="perfMail" type="button" hidden>Måndagsmail</button><button class="perf-logout" id="perfLogout" type="button" hidden>Logga ut</button></div>\n');
 
 const css = readFileSync(join(ROOT, "tools", "hosted.css"), "utf8");
 page = rep(page, "</style>", css + "\n</style>");
@@ -43,6 +43,19 @@ const login = `
     <h1>Performance</h1>
     <p id="perfLoginText">Budget, sell-through, lager och acquisition. Logga in med ditt Rubato-konto.</p>
     <button class="perf-btn" id="perfLoginBtn" type="button">Logga in med Microsoft</button>
+  </div>
+</div>
+`;
+
+// Förhandsvisning av måndagsmailet (bara admin, se web/platform.js).
+const mailview = `
+<div class="perf-mailview" id="perfMailView" hidden>
+  <div class="perf-mailcard" role="dialog" aria-modal="true" aria-labelledby="perfMailTitle">
+    <div class="perf-mailhead">
+      <div><h2 id="perfMailTitle">Måndagsmail</h2><p id="perfMailInfo"></p></div>
+      <div class="perf-mailbtns"><button type="button" id="perfMailTest">Skicka test till mig</button><button type="button" id="perfMailClose">Stäng</button></div>
+    </div>
+    <iframe id="perfMailFrame" title="Förhandsvisning av måndagsmailet" sandbox=""></iframe>
   </div>
 </div>
 `;
@@ -63,7 +76,7 @@ const html = `<!doctype html>
 <script type="module" src="./platform.js"></script>
 </head>
 <body>
-${login}${page}
+${login}${mailview}${page}
 </body>
 </html>
 `;
