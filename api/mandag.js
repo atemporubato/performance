@@ -27,7 +27,7 @@ module.exports = async (req, res) => {
       await M.send([u.email], "[Test] " + mail.subject, mail.html);
       res.status(200).json({ ok: true, till: u.email }); return;
     }
-    res.status(200).json({ subject: mail.subject, html: mail.html, mottagare: cfg.till.length, aktivt: cfg.aktivt, saknas: cfg.saknas, senast: (docs.mandagsmail || {}).skickad || null, info });
+    res.status(200).json({ subject: mail.subject, html: mail.html, enkel: mail.enkel, mottagare: cfg.till.length, aktivt: cfg.aktivt, saknas: cfg.saknas, senast: (docs.mandagsmail || {}).skickad || null, info });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: e.message });

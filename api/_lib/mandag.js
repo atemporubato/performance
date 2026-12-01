@@ -56,11 +56,14 @@ function build(D, akt, prev, idag) {
   const para = (t, col) => `<tr><td style="padding:10px 0 0;font:15px/1.5 ${F};color:${col || C.muted}">${t}</td></tr>`;
   const chip = (t, dark) => `<span style="display:inline-block;font:700 9px ${FL};letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border:1px solid ${C.ink};${dark ? `background:${C.ink};color:${C.paper};` : `color:${C.ink};`}">${esc(t)}</span>`;
   const rows = [];
+  // samma innehåll utan formgivning (rubriker, stycken och listor), för mejlprogram och tjänster som tar bort stilar
+  const E = [];
 
   // 1. Att aktivera
   const top = cand.slice(0, 12);
   rows.push(h2("Att aktivera den här veckan"));
-  if (!top.length) rows.push(para("Inget plagg i de aktuella dropparna ligger under målet i nuvarande takt."));
+  E.push("<h2>Att aktivera den här veckan</h2>");
+  if (!top.length) { rows.push(para("Inget plagg i de aktuella dropparna ligger under målet i nuvarande takt.")); E.push("<p>Inget plagg i de aktuella dropparna ligger under målet i nuvarande takt.</p>"); }
   for (const c of top) {
     const act = A.action(c, g), z = A.sizes(c.p, D.storlekar), hist = A.events(c.p.t, D, akt).filter((e) => A.dnum(e.d) >= A.dnum(c.d.lansering)), last = hist[hist.length - 1];
     const ef = last ? A.effect(c.p, c.d.lansering, last) : null;
@@ -73,13 +76,17 @@ function build(D, akt, prev, idag) {
       ${z && z.flag ? `<div style="font:14px/1.45 ${F};color:${C.late};padding:8px 0 0">${esc(A.sizeFlag(z))} Aktivering hjälper mindre när storlekarna som säljer saknas.</div>` : ""}
       ${last ? `<div style="font:13px/1.45 ${F};color:${C.muted};padding:8px 0 0">Senast: ${esc(last.typ)} ${esc(A.dshort(last.d))}${hist.length > 1 ? " (" + hist.length + " aktiveringar)" : ""}. ${esc(A.effText(ef))}</div>` : `<div style="font:13px/1.45 ${F};color:${C.muted};padding:8px 0 0">Ingen aktivering gjord än.</div>`}
     </td></tr>`);
+    E.push(`<h3>${esc(c.p.t)}</h3><p>${esc(c.d.namn)}, dag ${c.d.dagar} · ${A.num(c.x.utd)} av ${A.num(c.x.avail)} sålda · prognos dag 90 ${A.pct(c.val)} mot målet ${mal} % · ${A.num(c.behind)} enheter saknas<br><b>${esc(act.label)}</b></p><ul>${kanaler(c, act, z).map(([k, t]) => `<li><b>${esc(k)}:</b> ${esc(t)}</li>`).join("")}</ul>`
+      + (z && z.flag ? `<p><b>Storlekar:</b> ${esc(A.sizeFlag(z))} Aktivering hjälper mindre när storlekarna som säljer saknas.</p>` : "")
+      + `<p><i>${last ? "Senast: " + esc(last.typ) + " " + esc(A.dshort(last.d)) + (hist.length > 1 ? " (" + hist.length + " aktiveringar)" : "") + ". " + esc(A.effText(ef)) : "Ingen aktivering gjord än."}</i></p>`);
   }
-  if (cand.length > top.length) rows.push(para(`Och ${cand.length - top.length} till. Alla finns under Sell-through på <a href="${SITE}" style="color:${C.ink}">performance.atemporubato.com</a>.`));
+  if (cand.length > top.length) { rows.push(para(`Och ${cand.length - top.length} till. Alla finns under Sell-through på <a href="${SITE}" style="color:${C.ink}">performance.atemporubato.com</a>.`)); E.push(`<p>Och ${cand.length - top.length} till. Alla finns under Sell-through på <a href="${SITE}">performance.atemporubato.com</a>.</p>`); }
 
   // par av överdel och underdel, de som ligger längst från målet
   const fits = (c, types) => types.includes(c.p.typ) && !/\bsuit\b/i.test(c.p.t);
   const tops = cand.filter((c) => fits(c, A.TOP)), bots = cand.filter((c) => fits(c, A.BOT));
   const par = []; for (let i = 0; i < Math.min(3, tops.length, bots.length); i++) par.push(tops[i].p.t + " + " + bots[i].p.t);
+  if (par.length) E.push("<h2>Kombinera överdel och underdel</h2><ul>" + par.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul><p>De plagg som ligger längst från målet, parade för nyhetsbrev, content eller startsida.</p>");
   if (par.length) { rows.push(h2("Kombinera överdel och underdel")); rows.push(para(par.map(esc).join("<br>"), C.ink)); rows.push(para("De plagg som ligger längst från målet, parade för nyhetsbrev, content eller startsida.")); }
 
   // 2. Uppföljning
@@ -87,6 +94,9 @@ function build(D, akt, prev, idag) {
   if (!vecka.length) rows.push(para("Ingen aktivering syns de senaste sju dagarna, varken loggad eller hittad i Shopify, Meta, Instagram eller Klaviyo."));
   for (const x of vecka) rows.push(`<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};font:14px/1.5 ${F};color:${C.ink}"><b>${esc(x.p.t)}</b> · ${esc(x.e.typ)} ${esc(A.dshort(x.e.d))} <span style="color:${C.muted}">· ${esc(x.e.kalla === "logg" ? (x.e.vem || "loggad") : "från " + x.e.kalla)}${x.e.txt ? " · " + esc(x.e.txt) : ""}</span><br><span style="color:${x.ef && x.ef.cls === "ok" ? C.ok : x.ef && x.ef.cls === "under" ? C.late : C.muted}">${esc(A.effText(x.ef))}</span></td></tr>`);
 
+  E.push("<h2>Gjort senaste veckan</h2>" + (vecka.length ? "<ul>" + vecka.map((x) => `<li><b>${esc(x.p.t)}</b> · ${esc(x.e.typ)} ${esc(A.dshort(x.e.d))} · ${esc(x.e.kalla === "logg" ? (x.e.vem || "loggad") : "från " + x.e.kalla)}${x.e.txt ? " · " + esc(x.e.txt) : ""}<br>${esc(A.effText(x.ef))}</li>`).join("") + "</ul>" : "<p>Ingen aktivering syns de senaste sju dagarna, varken loggad eller hittad i Shopify, Meta, Instagram eller Klaviyo.</p>"));
+  if (ejGjorda.length) E.push("<h2>Föreslogs förra veckan, ingen aktivering syns</h2><ul>" + ejGjorda.map((f) => `<li>${esc(f.t)} (${esc(f.label)})</li>`).join("") + "</ul><p>Är något av det gjort? Logga det på sajten, så räknas effekten.</p>");
+  if (tidigare.length) E.push("<h2>Effekt av tidigare aktiveringar</h2><ul>" + tidigare.map((x) => `<li><b>${esc(x.p.t)}</b> · ${esc(x.e.typ)} ${esc(A.dshort(x.e.d))}<br>${esc(A.effText(x.ef))}</li>`).join("") + "</ul>");
   if (ejGjorda.length) {
     rows.push(h2("Föreslogs förra veckan, ingen aktivering syns"));
     rows.push(para(ejGjorda.map((f) => esc(f.t) + ` <span style="color:${C.muted}">(${esc(f.label)})</span>`).join("<br>"), C.ink));
@@ -99,6 +109,7 @@ function build(D, akt, prev, idag) {
 
   // 3. Storlekar: plagg i aktuella droppar som tappat nyckelstorlekar
   const flags = live.flatMap((d) => (d.produkter || []).filter((p) => A.isActive(p) && A.pos(p.lager) > 0).map((p) => ({ p, d, z: A.sizes(p, D.storlekar) }))).filter((x) => x.z && x.z.flag);
+  if (flags.length) E.push("<h2>Tappade nyckelstorlekar</h2><ul>" + flags.slice(0, 12).map((x) => `<li><b>${esc(x.p.t)}</b> · ${esc(x.d.namn)} · ${A.num(x.z.lager)} i lager<br>${esc(A.sizeFlag(x.z))}</li>`).join("") + "</ul>");
   if (flags.length) {
     rows.push(h2("Tappade nyckelstorlekar"));
     for (const x of flags.slice(0, 12)) rows.push(`<tr><td style="padding:8px 0;border-bottom:1px solid ${C.line};font:14px/1.5 ${F};color:${C.ink}"><b>${esc(x.p.t)}</b> <span style="color:${C.muted}">· ${esc(x.d.namn)} · ${A.num(x.z.lager)} i lager</span><br><span style="color:${C.late}">${esc(A.sizeFlag(x.z))}</span></td></tr>`);
@@ -119,7 +130,9 @@ ${h2("Så loggas det ni gör")}
 ${para("Det här kommer in av sig självt, utan att någon loggar: ett nyhetsbrev med plaggets namn i kampanjnamnet eller ämnesraden, ett Instagram-inlägg med plaggets namn och färg i bildtexten (inga produkttaggar behövs), en Meta-annons med plagget och färgen i annonsnamnet, och en order med taggen Influencer eller Giveaway i Shopify. Allt annat, till exempel stories, startsidan eller ett nyhetsbrev där plagget bara finns med i innehållet, loggas med knappen Logga aktivering på sajten.")}
 <tr><td style="padding:28px 0 0;font:13px/1.5 ${F};color:${C.muted}">Allt här är förslag. Inget skickas, publiceras eller ändras automatiskt i Klaviyo, Meta, Instagram eller Shopify. Siffrorna är hämtade ${esc(A.dlong(D.uppdaterad || idag))}. Storlekar, historik och kurvor per produkt finns på <a href="${SITE}" style="color:${C.ink}">performance.atemporubato.com</a> under Sell-through.</td></tr>
 </table></td></tr></table></body></html>`;
-  return { subject, html, antal, forslag: top.map((c) => ({ t: c.p.t, label: A.action(c, g).label })) };
+  const LOGG = "Det här kommer in av sig självt, utan att någon loggar: ett nyhetsbrev med plaggets namn i kampanjnamnet eller ämnesraden, ett Instagram-inlägg med plaggets namn och färg i bildtexten (inga produkttaggar behövs), en Meta-annons med plagget och färgen i annonsnamnet, och en order med taggen Influencer eller Giveaway i Shopify. Allt annat, till exempel stories, startsidan eller ett nyhetsbrev där plagget bara finns med i innehållet, loggas med knappen Logga aktivering på sajten.";
+  const enkel = `<h1>Aktiveringar ${esc(A.dlong(idag))}</h1><p>${lead.replace(/&nbsp;/g, " ")}</p>${E.join("\n")}<h2>Så loggas det ni gör</h2><p>${LOGG}</p><hr><p>Allt här är förslag. Inget skickas, publiceras eller ändras automatiskt i Klaviyo, Meta, Instagram eller Shopify. Siffrorna är hämtade ${esc(A.dlong(D.uppdaterad || idag))}. Storlekar, historik och kurvor per produkt finns på <a href="${SITE}">performance.atemporubato.com</a> under Sell-through.</p>`;
+  return { subject, html, enkel, antal, forslag: top.map((c) => ({ t: c.p.t, label: A.action(c, g).label })) };
 }
 
 // Utskick via Resend. RESEND_API_KEY, MAIL_FRAN (t.ex. "Rubato Performance <performance@atemporubato.com>") och MAIL_TILL (adresser med komma emellan).
