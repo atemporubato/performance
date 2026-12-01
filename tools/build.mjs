@@ -31,7 +31,7 @@ page = rep(page, '"Budgeten är inte ifylld ännu", "Databasen saknar budgetens 
   '"Budgeten är inte ifylld ännu", "Databasen saknar budgetens underlag, eller så har ditt konto inte läsbehörighet. Hör av dig till Elliot');
 
 // Utloggning i sidhuvudet.
-page = rep(page, '  <header class="top">\n', '  <header class="top">\n    <div class="perf-tools"><button class="perf-mail" id="perfMail" type="button" hidden>Måndagsmail</button><button class="perf-logout" id="perfLogout" type="button" hidden>Logga ut</button></div>\n');
+page = rep(page, '  <header class="top">\n', '  <header class="top">\n    <div class="perf-tools"><button class="perf-mail" id="perfVp" type="button" hidden>Veckopuls</button><button class="perf-mail" id="perfMail" type="button" hidden>Måndagsmail</button><button class="perf-logout" id="perfLogout" type="button" hidden>Logga ut</button></div>\n');
 
 const css = readFileSync(join(ROOT, "tools", "hosted.css"), "utf8");
 page = rep(page, "</style>", css + "\n</style>");

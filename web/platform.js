@@ -139,6 +139,9 @@ async function start() {
   const { data } = await supabase.from("anvandare").select("roll").eq("id", me.id).maybeSingle();
   roll = data ? data.roll : null;
   if (roll === "admin") mailPreview();
+  // Veckopulsen: veckans ekonomirapport som PDF. Modulen laddas först vid klick.
+  const vp = $("perfVp");
+  if (vp) { vp.hidden = false; vp.addEventListener("click", async () => { vp.disabled = true; try { const m = await import("./veckopuls.js"); await m.open({ supabase, admin: roll === "admin", email: me.email }); } finally { vp.disabled = false; } }); }
   const out = $("perfLogout");
   if (out) { out.hidden = false; out.title = me.email || ""; out.addEventListener("click", async () => { await supabase.auth.signOut(); location.reload(); }); }
   supabase.channel("performance").on("postgres_changes", { event: "*", schema: "public", table: "performance" }, refresh)

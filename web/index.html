@@ -368,7 +368,7 @@ header.top { position: relative; }
 .perf-logout, .perf-mail { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); cursor: pointer; }
 .perf-logout[hidden], .perf-mail[hidden] { display: none; }
 @media (max-width: 560px) { header.top { padding-top: 36px; } .perf-tools { left: 0; right: auto; } }
-.perf-mailview { position: fixed; inset: 0; z-index: 45; background: color-mix(in srgb, var(--ink) 35%, transparent); display: grid; place-items: center; padding-block: max(16px, env(safe-area-inset-top, 0px)) 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.perf-mailview { position: fixed; inset: 0; z-index: 45; background: color-mix(in srgb, var(--ink) 35%, transparent); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding-block: max(16px, env(safe-area-inset-top, 0px)) 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .perf-mailview[hidden] { display: none; }
 .perf-mailcard { background: var(--paper); border: 1px solid var(--ink); width: 100%; max-width: 760px; height: 100%; max-height: 900px; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .perf-mailhead { display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; align-items: start; padding: 16px 18px; border-bottom: 1px solid var(--line-strong); }
@@ -379,11 +379,58 @@ header.top { position: relative; }
 .perf-mailbtns button:disabled { opacity: .5; cursor: default; }
 .perf-mailcard iframe { width: 100%; height: 100%; border: 0; background: #F8F7F0; }
 
+/* Veckopulsen */
+.vp { position: fixed; inset: 0; z-index: 46; background: color-mix(in srgb, var(--ink) 35%, transparent); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding-block: max(12px, env(safe-area-inset-top, 0px)) 12px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+.vp[hidden] { display: none; }
+.vp-card { background: var(--paper); border: 1px solid var(--ink); width: 100%; max-width: 1180px; height: 100%; min-height: 0; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.vp-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line-strong); }
+.vp-head h2 { margin: 0; font-family: var(--f-display); font-size: 22px; }
+.vp button { font-family: var(--f-label); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 8px 12px; border: 1px solid var(--ink); background: none; color: var(--ink); cursor: pointer; }
+.vp button.vp-pri { background: var(--ink); color: var(--on-ink); }
+.vp button:disabled { opacity: .5; cursor: default; }
+.vp-body { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: 0; }
+.vp-body > .vp-main:only-child { grid-column: 1 / -1; }
+.vp-side { border-right: 1px solid var(--line-strong); overflow-y: auto; display: flex; flex-direction: column; }
+.vp-side button { border: 0; border-bottom: 1px solid var(--line); text-align: left; padding: 10px 14px; display: grid; gap: 2px; font-family: var(--f-ui); font-size: 15px; letter-spacing: 0; text-transform: none; }
+.vp-side button small { color: var(--muted); font-size: 12px; }
+.vp-side button.on { background: var(--tint); }
+.vp-main { min-width: 0; min-height: 0; overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+.vp-meta, .vp-msg { margin: 0; font-size: 14px; color: var(--muted); max-width: 90ch; }
+.vp-msg { font-size: 16px; color: var(--ink); }
+.vp-status { margin: 0; font-size: 14px; color: var(--late); min-height: 1em; }
+.vp-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.vp-pdf { flex: 1 1 auto; min-height: 420px; width: 100%; border: 1px solid var(--line-strong); background: var(--surface); }
+.vp-form { display: grid; gap: 16px; }
+.vp-form fieldset { border: 0; border-top: 2px solid var(--ink); margin: 0; padding: 10px 0 0; display: grid; gap: 10px; min-width: 0; }
+.vp-form legend { font-family: var(--f-display); font-size: 19px; padding: 0 10px 0 0; }
+.vp-f { display: grid; gap: 4px; min-width: 0; }
+.vp-f label, .vp-l { font-family: var(--f-label); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
+.vp-form input[type=text], .vp-form textarea, .vp-form select { font: inherit; font-size: 15px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+.vp-form textarea { resize: vertical; line-height: 1.4; }
+.vp-form input.num { text-align: right; font-variant-numeric: tabular-nums; }
+.vp-hint { margin: 0; font-size: 13px; color: var(--muted); max-width: 90ch; }
+.vp-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+.vp-auto { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; background: var(--tint); padding: 12px 14px; }
+.vp-auto div { display: grid; gap: 1px; }
+.vp-auto dt { font-family: var(--f-label); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.vp-auto dd { margin: 0; font-family: var(--f-display); font-size: 20px; }
+.vp-auto small { font-size: 12px; color: var(--muted); }
+.vp-grid { overflow-x: auto; display: grid; gap: 6px; justify-items: start; }
+.vp-grid table { border-collapse: collapse; width: 100%; min-width: 620px; table-layout: fixed; }
+.vp-grid th { font-family: var(--f-label); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); text-align: left; font-weight: 400; padding: 2px 4px; }
+.vp-grid td { padding: 2px; vertical-align: top; }
+.vp-grid td.c { text-align: center; padding-top: 8px; }
+.vp-grid td.ops { white-space: nowrap; }
+.vp-grid td.ops button { padding: 5px 7px; border-color: var(--line-strong); font-size: 12px; }
+.vp-save { position: sticky; bottom: -18px; background: var(--paper); border-top: 1px solid var(--line-strong); padding: 10px 0 14px; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.vp-save .vp-status { margin-right: auto; }
+@media (max-width: 700px) { .vp-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .vp-side { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line-strong); } .vp-side button { border-bottom: 0; border-right: 1px solid var(--line); white-space: nowrap; } }
+
 </style>
 
 <div class="wrap">
   <header class="top">
-    <div class="perf-tools"><button class="perf-mail" id="perfMail" type="button" hidden>Måndagsmail</button><button class="perf-logout" id="perfLogout" type="button" hidden>Logga ut</button></div>
+    <div class="perf-tools"><button class="perf-mail" id="perfVp" type="button" hidden>Veckopuls</button><button class="perf-mail" id="perfMail" type="button" hidden>Måndagsmail</button><button class="perf-logout" id="perfLogout" type="button" hidden>Logga ut</button></div>
     <p class="label muted" style="margin:0">Rubato · Dannefalk &amp; Pers AB</p>
     <h1>Budget 2027</h1>
     <p class="lede">Månadsbudget med kvartalen som styrnivå. Målet är 23 MSEK i e-com, räknat som nettoförsäljning i Shopify exklusive moms och efter returer. Butiken i Mariahissen, wholesale, pop-ups och rean ligger utöver. Alla belopp i tusen kronor om inget annat står.</p>

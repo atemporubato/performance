@@ -38,6 +38,15 @@ Allt ligger i PLM:s Supabase-projekt men i en egen tabell, så PLM påverkas int
 - Sajten ändrar aldrig något i Shopify, Meta, Instagram eller Klaviyo. Den läser.
 - Förra årets motsvarande drop: taggen med året minus ett (AW26DROP2 → AW25DROP2). Finns den inte jämförs med droppens största produkttyp utom NOOS, från samma datum förra året. Räknas en gång per drop och sparas i `drops[].ly`.
 
+## Veckopulsen
+
+Veckans ekonomirapport som PDF, bakom knappen Veckopuls uppe till höger.
+
+- `api/veckopuls.js` skapar veckans utkast måndagar kl. 11.00 svensk vintertid (12.00 sommartid, Vercel cron i UTC). `api/_lib/veckopuls.js` hämtar siffrorna från Shopify och Meta: månaden och året till och med söndagen, mot samma datum förra året, och förra veckan mot samma veckonummer förra året. Definitionerna står överst i filen.
+- Utkastet får förra veckans texter, saldon och utbetalningar som utgångspunkt. Admin skriver om dem i formuläret (`web/veckopuls.js`), markerar rapporten som klar och då ser hela teamet den.
+- PDF:en ritas i webbläsaren av `web/veckopuls-pdf.mjs` med pdf-lib och Inter (`web/vendor/`, licenser i `LICENSER.txt`). Samma fil räknar budgetuppföljningen och likviditetsprognosen (`derive`, `likviditet`).
+- Tabellen `veckopuls` (schema 0003): en rad per vecka med `auto` (hämtade siffror) och `manuell` (det admin skrivit). Utkast läses bara av admin.
+
 ## Miljövariabler (Vercel)
 
 | Namn | Var den kommer ifrån |

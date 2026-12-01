@@ -20,11 +20,18 @@
     {
       "path": "/api/uppdatera",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/veckopuls",
+      "schedule": "0 10 * * 1"
     }
   ],
   "functions": {
     "api/uppdatera.js": {
       "maxDuration": 300
+    },
+    "api/veckopuls.js": {
+      "maxDuration": 120
     }
   }
 }
