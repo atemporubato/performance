@@ -292,7 +292,8 @@ a.linkbtn { font-size: inherit; }
 .akt-card .btns button { font-family: var(--f-label); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 9px 14px; border: 1px solid var(--ink); background: none; color: var(--ink); cursor: pointer; }
 .akt-card .btns button[type=submit] { background: var(--ink); color: var(--on-ink); }
 .akt-card .btns button:disabled { opacity: .5; cursor: default; }
-@media (max-width: 820px) { .pdet-in { grid-template-columns: minmax(0, 1fr); padding-left: 16px; } }
+@media (max-width: 1080px) { .pdet-in { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px) { .pdet-in { padding-left: 16px; } }
 @media (max-width: 520px) { .akt-card .row2 { grid-template-columns: minmax(0, 1fr); } ol.hist li { grid-template-columns: 62px minmax(0, 1fr); } ol.hist li > .linkbtn { grid-column: 2; justify-self: start; } }
 table.grid td.okc { color: var(--ok); font-weight: 700; } table.grid td.underc { color: var(--late); font-weight: 700; }
 .cvwrap { display: grid; gap: 8px; }
