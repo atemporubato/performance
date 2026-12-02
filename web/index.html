@@ -184,6 +184,19 @@ table.sell td.prog.ok { color: var(--ok); } table.sell td.prog.under { color: va
 .drophead .kpi.ok .kv { color: var(--ok); } .drophead .kpi.under .kv { color: var(--late); }
 .aktiv { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px 36px; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--line-strong); }
 .aktiv > div { min-width: 0; }
+.aktiv.one { grid-template-columns: minmax(0, 1fr); }
+.aktwrap { border: 1px solid var(--line-strong); background: var(--surface); }
+.aktwrap > .aktiv { border: 0; padding-top: 4px; }
+.aktfold { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 11px 16px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.aktfold .label { font-weight: 700; }
+.aktfold .tog { font-family: var(--f-label); font-size: 12px; width: 10px; }
+.aktfold .aktn { color: var(--muted); font-size: 14px; }
+.aktfold:hover .label { text-decoration: underline; }
+.aktfold:focus-visible, .sortbtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sortbtn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; white-space: nowrap; }
+.sortbtn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sortbtn .sarr { display: inline-block; width: 9px; margin-left: 3px; text-align: center; }
+.curve .cv-lead { stroke: var(--line-strong); stroke-width: 1; fill: none; }
 .aktiv .label { display: block; font-weight: 700; margin-bottom: 6px; }
 .aktiv ul { list-style: none; margin: 0; padding: 0; }
 .aktiv li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 2px 18px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; }
@@ -506,9 +519,9 @@ header.top { position: relative; }
   const server = {};       // docId -> last snapshot body
   const queue = {};        // docId -> { patch, sent, timer, busy }
   let db = null, canEdit = true, loaded = false, saveError = "";
-  const UI = { tab: "resultat", mode: "months", openDrops: new Set(), openProds: new Set(), curve: {}, delArm: null };
+  const UI = { tab: "resultat", mode: "months", openDrops: new Set(), openProds: new Set(), curve: {}, delArm: null, sort: { k: null, dir: -1 }, lsort: {}, aktHide: new Set() };
   let AKT = [], akt = null; // aktiveringar (finns bara på performance-sajten)
-  try { const t = localStorage.getItem("rb27.tab"); if (t) UI.tab = t; const m = localStorage.getItem("rb27.mode"); if (m) UI.mode = m; } catch (e) {}
+  try { const t = localStorage.getItem("rb27.tab"); if (t) UI.tab = t; const m = localStorage.getItem("rb27.mode"); if (m) UI.mode = m; const a = JSON.parse(localStorage.getItem("rb27.aktHide") || "[]"); if (Array.isArray(a)) UI.aktHide = new Set(a.map(String)); } catch (e) {}
 
   /* ---------- helpers ---------- */
   function h(tag, attrs, ...kids) {
@@ -566,9 +579,18 @@ header.top { position: relative; }
   const SVGNS = "http://www.w3.org/2000/svg";
   const sv = (tag, attrs, ...kids) => { const el = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v != null) el.setAttribute(k, String(v)); for (const c of kids) if (c != null) el.append(c); return el; };
   // a plain ledger table: rows of { label, sub, v: [12 months] or { cells }, f, cls }, months plus a total column
-  function ledger(id, aria, cols, rows) {
+  // tal ur en formaterad cell ("1 234", "−3,5 %", "Slut"): underlag för sortering
+  const cellNum = (c) => { const t = String(c && c.nodeType ? c.textContent : typeof c === "object" && c ? c.text : c == null ? "" : c).replace(/[\s\u00a0\u202f]/g, "").replace("−", "-").replace(",", "."); const m = t.match(/^[+-]?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+  const sortTh = (label, cls, on, dir, attrs) => h("th", { scope: "col", class: cls || null, "aria-sort": on ? (dir < 0 ? "descending" : "ascending") : null },
+    h("button", Object.assign({ type: "button", class: "sortbtn" + (on ? " on" : ""), title: "Sortera" }, attrs), label, h("span", { class: "sarr", "aria-hidden": "true", text: on ? (dir < 0 ? "↓" : "↑") : "" })));
+  // sort = true ger rubriker man kan klicka på: högst först, sedan lägst först, sedan ursprunglig ordning
+  function ledger(id, aria, cols, rows, sort) {
     const t = h("table", { class: "grid sell" });
-    t.append(h("thead", null, h("tr", null, h("th", { class: "lbl", scope: "col" }), ...cols.map((c) => h("th", { scope: "col", class: c.cls || null, text: c.label })))));
+    const so = sort ? UI.lsort[id] : null;
+    if (so) { const val = (r) => (so.i < 0 ? null : cellNum(r.cells[so.i]));
+      rows = rows.slice().sort((a, b) => { if (so.i < 0) return so.dir * String(a.label).localeCompare(String(b.label), "sv"); const x = val(a), y = val(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : so.dir * (x - y); }); }
+    t.append(h("thead", null, h("tr", null, sort ? sortTh("Produkt", "lbl", so && so.i < 0, so ? so.dir : 1, { id: "ls-" + id + "-n", "data-lsort": id + "|-1" }) : h("th", { class: "lbl", scope: "col" }),
+      ...cols.map((c, i) => (sort ? sortTh(c.label, c.cls, so && so.i === i, so ? so.dir : -1, { id: "ls-" + id + "-" + i, "data-lsort": id + "|" + i }) : h("th", { scope: "col", class: c.cls || null, text: c.label })))))); 
     const tb = h("tbody");
     for (const r of rows) {
       if (r.t === "head") { tb.append(h("tr", { class: "head" }, h("th", { class: "lbl", scope: "row", text: r.label }), ...cols.map(() => h("td")))); continue; }
@@ -1045,10 +1067,17 @@ header.top { position: relative; }
       fri ? h("td", { class: "hl", text: "–" }) : h("td", { class: "hl" + (x.isProg ? " prog" : "") + (x.prog == null ? "" : (x.prog >= g ? " ok" : " under")), text: fmt(x.prog, "pct") }),
       fri ? h("td", { class: "gs", text: "–" }) : h("td", { class: "gs" + (x.need ? "" : " ok"), text: x.need ? fmt(x.need, "n") : "Nått" }),
       h("td", { class: "gs" + (x.retp != null && x.retp >= 0.25 && x.ord >= 4 ? " hiret" : ""), text: fmt(x.retp, "pct") }), h("td", { class: "gs", text: fmt(x.netto, "tkr") })];
-    const thead = () => h("thead", null,
-      h("tr", { class: "grp" }, h("th", { class: "lbl", rowSpan: 2 }), h("th", { colSpan: 3, scope: "colgroup", text: "Antal enheter" }), h("th", { class: "gs", colSpan: 4, scope: "colgroup", text: "Sell-through" }),
-        h("th", { class: "gs", rowSpan: 2, scope: "col", text: "Enheter till målet" }), h("th", { class: "gs", rowSpan: 2, scope: "col", text: "Returer" }), h("th", { class: "gs", rowSpan: 2, scope: "col", text: "Netto, tkr" })),
-      h("tr", null, ...[["Tillgängligt", ""], ["Sålt", "hl"], ["I lager", ""], ["Hittills", "gs"], ["30 dagar", ""], ["60 dagar", ""], ["Dag 90", "hl"]].map(([x, c]) => h("th", { class: c || null, scope: "col", text: x }))));
+    // rubrikerna sorterar produkterna inom varje klass: högst först, sedan lägst först, sedan tillbaka till mest sålt
+    const sth = (id, label, k, cls, span) => { const on = UI.sort.k === k, th = sortTh(label, cls, on, UI.sort.dir, { id: "st-" + id + "-" + k, "data-sort": k }); if (span) th.rowSpan = 2; return th; };
+    const thead = (id) => h("thead", null,
+      h("tr", { class: "grp" }, sth(id, "Produkt", "namn", "lbl", true), h("th", { colSpan: 3, scope: "colgroup", text: "Antal enheter" }), h("th", { class: "gs", colSpan: 4, scope: "colgroup", text: "Sell-through" }),
+        sth(id, "Enheter till målet", "need", "gs", true), sth(id, "Returer", "retp", "gs", true), sth(id, "Netto, tkr", "netto", "gs", true)),
+      h("tr", null, ...[["Tillgängligt", "", "avail"], ["Sålt", "hl", "utd"], ["I lager", "", "lager"], ["Hittills", "gs", "sttd"], ["30 dagar", "", "st30"], ["60 dagar", "", "st60"], ["Dag 90", "hl", "prog"]].map(([x, c, k]) => sth(id, x, k, c))));
+    const sortProds = (sel, dagar) => { const k = UI.sort.k, dir = UI.sort.dir;
+      if (!k) return sel.slice().sort((a, b) => n(b.utd) - n(a.utd));
+      if (k === "namn") return sel.slice().sort((a, b) => dir * String(a.t).localeCompare(String(b.t), "sv"));
+      const v = new Map(sel.map((p) => [p, stats([p], dagar)[k]]));
+      return sel.slice().sort((a, b) => { const x = v.get(a), y = v.get(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : dir * (x - y) || n(b.utd) - n(a.utd); }); };
     const dfmt = (iso) => { const d = String(iso).split("-"); return +d[2] + " " + MON[+d[1] - 1].toLowerCase() + " " + d[0]; };
     const kpi = (label, value, cls) => h("div", { class: "kpi" + (cls ? " " + cls : "") }, h("span", { class: "label muted", text: label }), h("span", { class: "kv", text: value }));
 
@@ -1077,8 +1106,17 @@ header.top { position: relative; }
     const pool = D.drops.filter((d) => d.dagar < 90).flatMap((d) => CAND.get(d.id)).sort((a, b) => b.behind - a.behind);
     const fits = (c, types) => types.includes(c.p.typ) && !/\bsuit\b/i.test(c.p.t);
     const half = (own, types, d) => { const mine = own.filter((c) => fits(c, types)); return d.dagar >= 90 ? mine : mine.concat(pool.filter((c) => c.d.id !== d.id && fits(c, types))); };
+    // Behöver aktiveras gäller veckan, som måndagsmailet, och går att fälla in
+    const vecka = (() => { const t = new Date(todayIso() + "T00:00:00Z"), dy = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - dy + 3); const f = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return 1 + Math.round(((t - f) / 86400000 - 3 + ((f.getUTCDay() + 6) % 7)) / 7); })();
+    const aktLabel = "Behöver aktiveras vecka " + vecka;
+    const aktFold = (id, antal, build) => {
+      const hide = UI.aktHide.has(id);
+      const btn = h("button", { type: "button", class: "aktfold", id: "akf-" + id, "data-aktfold": id, "aria-expanded": String(!hide) }, h("span", { class: "tog", "aria-hidden": "true", text: hide ? "+" : "−" }), h("span", { class: "label", text: aktLabel }),
+        h("span", { class: "aktn", text: antal == null ? "" : antal ? antal + " plagg" : "inget just nu" }));
+      return h("div", { class: "aktwrap" + (hide ? " hid" : "") }, btn, hide ? null : build());
+    };
     const aktivBox = (d, ps) => {
-      if (d.dagar < 7) return h("div", { class: "aktiv" }, h("div", null, h("span", { class: "label", text: "Behöver aktiveras" }),
+      if (d.dagar < 7) return h("div", { class: "aktiv" }, h("div", null, h("span", { class: "label", text: aktLabel }),
         h("p", { text: "För tidigt att peka ut plagg. Förslagen visas från dag 7, när det finns en säljtakt att räkna på." })));
       const own = CAND.get(d.id), tops = half(own, TOP, d), bots = half(own, BOT, d);
       const item = (c) => { const [txt, cls, tip] = action(c); const z = sizes(c.p), ev = events(c.p.t), last = ev[ev.length - 1], ef = last ? effect(c.p, c.d.lansering, last) : null;
@@ -1095,13 +1133,25 @@ header.top { position: relative; }
       const nm = (c) => c.p.t + (c.d.id !== d.id ? " (" + c.d.namn + ")" : "");
       const combos = []; for (let i = 0; i < Math.min(3, tops.length, bots.length) && (tops[i].d.id === d.id || bots[i].d.id === d.id); i++) combos.push(h("li", null, h("span", { class: "nm", text: nm(tops[i]) + " + " + nm(bots[i]) })));
       const off = ps.filter((p) => !isActive(p) && pos(p.lager) > 0).sort((a, b) => pos(b.lager) - pos(a.lager));
-      return h("div", { class: "aktiv" },
-        h("div", null, h("span", { class: "label", text: "Behöver aktiveras" }), ...list),
+      return aktFold(d.id, own.length, () => h("div", { class: "aktiv" },
+        h("div", null, ...list),
         h("div", null, h("span", { class: "label", text: "Kombinera överdel och underdel" }),
           ...(combos.length ? [h("ul", { class: "combo" }, ...combos), h("p", { class: "more", text: "De plagg som ligger längst från målet, parade för nyhetsbrev, content eller startsida." })] : [h("p", { text: own.length ? "Det finns ingen överdel och underdel under målet att para ihop." : "Inga förslag just nu." })])),
-        ...(off.length ? [h("p", { class: "akt-off" }, h("b", { text: "Ligger inte ute i butiken: " }), off.map((p) => p.t + " (" + fmt(pos(p.lager), "n") + " i lager, " + (OFF[p.status] || "ej aktiv") + ")").join(", ") + ".")] : []));
+        ...(off.length ? [h("p", { class: "akt-off" }, h("b", { text: "Ligger inte ute i butiken: " }), off.map((p) => p.t + " (" + fmt(pos(p.lager), "n") + " i lager, " + (OFF[p.status] || "ej aktiv") + ")").join(", ") + ".")] : [])));
     };
 
+    // etiketterna till höger om kurvan: flyttas isär så att de inte ligger på varandra, med ett kort streck till sin linje
+    const endLabels = (kids, ends, x0, top, bot) => {
+      const GAP = 15; ends.forEach((e) => { e.y0 = e.y; }); ends.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < GAP) ends[i].y = ends[i - 1].y + GAP;
+      const over = ends.length ? ends[ends.length - 1].y - bot : 0;
+      if (over > 0) { ends[ends.length - 1].y -= over; for (let i = ends.length - 2; i >= 0; i--) if (ends[i + 1].y - ends[i].y < GAP) ends[i].y = ends[i + 1].y - GAP; }
+      if (ends.length && ends[0].y < top) { const up = top - ends[0].y; ends.forEach((e) => { e.y += up; }); }
+      for (const e of ends) {
+        if (Math.abs(e.y - e.y0) > 2) kids.push(sv("path", { class: "cv-lead", d: "M" + (x0 + 2) + " " + e.y0.toFixed(1) + " L" + (x0 + 9) + " " + e.y.toFixed(1) }));
+        kids.push(sv("text", { class: e.c, x: x0 + 12, y: e.y + 4 }, e.t));
+      }
+    };
     // cumulative sell-through since launch, the target at day 90 and, for younger drops, the forecast at the current pace
     const curve = (d, T) => {
       const pts = (Array.isArray(d.kurva) ? d.kurva : []).filter((p) => Array.isArray(p) && p.length === 2);
@@ -1111,12 +1161,13 @@ header.top { position: relative; }
       const kids = [];
       for (const v of [0, 0.25, 0.5, 0.75, 1]) kids.push(sv("line", { class: "cv-grid", x1: L, x2: W - Rr, y1: y(v), y2: y(v) }), sv("text", { class: "cv-txt", x: L - 6, y: y(v) + 3, "text-anchor": "end" }, group(v * 100, 0) + " %"));
       for (const dd of [0, 30, 60, 90]) kids.push(sv("text", { class: "cv-txt", x: x(dd), y: H - 8, "text-anchor": "middle" }, "Dag " + dd));
-      kids.push(sv("line", { class: "cv-goal", x1: L, x2: W - Rr, y1: y(g), y2: y(g) }), sv("text", { class: "cv-txt", x: W - Rr + 8, y: y(g) + 3 }, "Mål " + group(mal, 0) + " %"));
+      kids.push(sv("line", { class: "cv-goal", x1: L, x2: W - Rr, y1: y(g), y2: y(g) }));
+      const ends = [{ y: y(g), t: "Mål " + group(mal, 0) + " %", c: "cv-txt" }];
       const LY = d.ly && Array.isArray(d.ly.kurva) && n(d.ly.avail) > 0 ? d.ly : null;
       if (LY) {
         kids.push(sv("path", { class: "cv-ly", d: LY.kurva.map(([dd, u], i) => (i ? "L" : "M") + x(dd).toFixed(1) + " " + y(u / LY.avail).toFixed(1)).join(" ") }));
-        const ey = y(LY.kurva[LY.kurva.length - 1][1] / LY.avail);
-        if (Math.abs(ey - y(g)) > 12) kids.push(sv("text", { class: "cv-txt", x: W - Rr + 8, y: ey + 3 }, "Förra året"));
+        const lv = LY.kurva[LY.kurva.length - 1][1] / LY.avail;
+        ends.push({ y: y(lv), t: "Förra året " + group(lv * 100, 0) + " %", c: "cv-txt" });
       }
       kids.push(sv("path", { class: "cv-act", d: pts.map(([dd, u], i) => (i ? "L" : "M") + x(dd).toFixed(1) + " " + y(st(u)).toFixed(1)).join(" ") }));
       const last = pts[pts.length - 1], lx = x(last[0]), ly = y(st(last[1]));
@@ -1127,7 +1178,8 @@ header.top { position: relative; }
         endV = T.prog; endTxt = "Prognos ";
       }
       const ok = endV >= g, ey = d.dagar < 90 && T.prog != null ? y(T.prog) : ly;
-      kids.push(sv("text", { class: "cv-end " + (d.dagar < 7 ? "" : ok ? "ok" : "under"), x: W - Rr + 8, y: Math.abs(ey - y(g)) < 14 ? ey + (ey > y(g) ? 14 : -6) : ey + 4 }, endTxt + group(endV * 100, 0) + " %"));
+      ends.push({ y: ey, t: endTxt + group(endV * 100, 0) + " %", c: "cv-end " + (d.dagar < 7 ? "" : ok ? "ok" : "under") });
+      endLabels(kids, ends, W - Rr, Tp, H - B);
       const label = d.namn + ": " + group(st(last[1]) * 100, 0) + " % sålt efter " + Math.min(90, last[0]) + " dagar" + (d.dagar < 90 && T.prog != null ? ", prognos " + group(T.prog * 100, 0) + " % dag 90" : "") + ", mål " + group(mal, 0) + " %.";
       return h("figure", { class: "curve" }, sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label }, ...kids),
         h("figcaption", { text: (d.dagar < 90 ? (T.prog == null ? "Heldragen linje: sålt hittills. Prognosen visas från dag 7." : "Heldragen linje: sålt hittills. Streckad: prognos i nuvarande takt fram till dag 90.") : "Sålt de första 90 dagarna, räknat på dagens tillgängliga antal.") + (LY ? " Prickad: " + (LY.kalla === "tag" ? LY.namn : "alla " + LY.typ + " utom NOOS samma period") + " förra året." : "") }));
@@ -1190,9 +1242,7 @@ header.top { position: relative; }
         kids.push(sv("text", { class: "cv-txt", x: x(len) - 6, y: y(nowV) - 7, "text-anchor": "end" }, "Nu " + group(nowV * 100, 0) + " %"));
       } else ends.push({ y: y(nowV), t: (len >= 90 ? "Nu " : "Dag " + len + ": ") + group(nowV * 100, 0) + " %", c: "cv-end" });
       // etiketterna till höger får inte ligga på varandra
-      ends.sort((a, b) => a.y - b.y);
-      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
-      for (const e of ends) kids.push(sv("text", { class: e.c, x: W - Rr + 8, y: e.y + 4 }, e.t));
+      endLabels(kids, ends, W - Rr, Tp, H - B);
       const mot = utan != null ? (live ? prog : nowV) - utan : null, enh = mot != null ? Math.round(mot * avail) : null;
       const slut = utan == null ? (evs.length ? "Aktiveringarna kom under lanseringens första dagar, så det finns ingen takt före att jämföra med." : "Inga aktiveringar ännu.")
         : (live ? "Prognosen dag 90 är " + group(prog * 100, 0) + " %, mot " + group(utan * 100, 0) + " % i takten före " + first.e.typ.toLowerCase() + " " + dshort(first.e.d) : "Nu " + group(nowV * 100, 0) + " %, mot " + group(utan * 100, 0) + " % om takten före " + first.e.typ.toLowerCase() + " " + dshort(first.e.d) + " hade hållit")
@@ -1298,10 +1348,10 @@ header.top { position: relative; }
         h("button", { type: "button", id: "noosst-flag", "data-noosst": "flag", "aria-pressed": String(!UI.noosStAll), text: "Behöver aktiveras · " + cand.length }),
         h("button", { type: "button", id: "noosst-all", "data-noosst": "all", "aria-pressed": String(!!UI.noosStAll), text: "Alla NOOS · " + all.length }));
       return block("NOOS", "NOOS mäts inte mot målet dag 90 utan mot sin egen historik. De senaste 8 veckorna, till och med " + dfmt(D.noos.sista) + ", sålde NOOS " + fmt(nu, "n") + " enheter, mot " + fmt(ly, "n") + " samma veckor förra året och " + fmt(fore, "n") + " de 8 veckorna innan. Plagg som inte fanns förra året räknas med i årets siffra.",
-        h("div", { class: "aktiv" }, h("div", null, h("span", { class: "label", text: "Behöver aktiveras" }),
-          ...(cand.length ? [h("ul", null, ...lyft.map(item)), ...(cand.length > lyft.length ? [h("p", { class: "more", text: "Och " + (cand.length - lyft.length) + " till, se tabellen. Högst två av samma sort visas här." })] : [])] : [h("p", { text: "Inget NOOS-plagg med lager säljer klart under sin historik." })]))),
+        aktFold("noos", cand.length, () => h("div", { class: "aktiv one" }, h("div", null,
+          ...(cand.length ? [h("ul", null, ...lyft.map(item)), ...(cand.length > lyft.length ? [h("p", { class: "more", text: "Och " + (cand.length - lyft.length) + " till, se tabellen. Högst två av samma sort visas här." })] : [])] : [h("p", { text: "Inget NOOS-plagg med lager säljer klart under sin historik." })])))),
         h("div", { class: "subbar" }, toggle),
-        rows.length ? ledger("s-noosst", "NOOS mot historiken", cols, rows) : h("p", { text: "Inget NOOS-plagg behöver aktiveras just nu." }));
+        rows.length ? ledger("s-noosst", "NOOS mot historiken", cols, rows, true) : h("p", { text: "Inget NOOS-plagg behöver aktiveras just nu." }));
     };
 
     const allOpen = D.drops.length > 0 && D.drops.every((d) => UI.openDrops.has(d.id));
@@ -1337,13 +1387,14 @@ header.top { position: relative; }
           + (ok ? "" : " För målet krävs " + fmt(T.need, "n") + " enheter till, " + group(T.need / left, 1) + " per dag."));
       }
       const t = h("table", { class: "grid sell" });
-      t.append(thead());
+      t.append(thead(d.id));
       const ci = UI.curve[d.id], cp = ci != null ? ps[ci] : null;
       // kurvan hämtas utan NOOS från och med nästa uppdatering; till dess dras NOOS-plaggens dagsförsäljning av här
       let dk = d;
       if (nNoos && !d.kurvaUtanNoos && Array.isArray(d.kurva)) {
-        const nz = ps.filter((p) => p.klass === "NOOS" && Array.isArray(p.dag)); let c = 0;
-        dk = Object.assign({}, d, { kurva: d.kurva.map((pt, i) => { if (i > 0) c += nz.reduce((s, p) => s + n(p.dag[i - 1]), 0); return Array.isArray(pt) ? [pt[0], pt[1] - c] : pt; }) });
+        const nz = ps.filter((p) => p.klass === "NOOS" && Array.isArray(p.dag)), cum = [0];
+        for (let j = 0; j < 90; j++) cum.push(cum[j] + nz.reduce((s, p) => s + n(p.dag[j]), 0)); // cum[dag] = NOOS sålt till och med den dagen
+        dk = Object.assign({}, d, { kurva: d.kurva.map((pt) => (Array.isArray(pt) ? [pt[0], pt[1] - cum[Math.min(90, Math.max(0, pt[0]))]] : pt)) });
       }
       const cv = h("div", { class: "cvwrap" }, ps.length ? curveBar(d, ps) : null, cp ? prodCurve(d, cp) : curve(dk, T));
       const tb = h("tbody");
@@ -1352,7 +1403,7 @@ header.top { position: relative; }
         if (!sel.length) continue;
         const fri = k === "NOOS";
         tb.append(h("tr", { class: "klass" }, h("th", { class: "lbl", scope: "row" }, label + " · " + sel.length, fri ? h("small", { text: "mäts mot historiken, se NOOS längre ner" }) : null), ...cells(stats(sel, d.dagar), fri)));
-        if (open) for (const p of sel.slice().sort((a, b) => n(b.utd) - n(a.utd))) {
+        if (open) for (const p of sortProds(sel, d.dagar)) {
           const i = ps.indexOf(p), key = d.id + "|" + i, po = UI.openProds.has(key), z = sizes(p), ne = events(p.t).length;
           tb.append(h("tr", { class: "prod" + (po ? " popen" : "") }, h("th", { class: "lbl", scope: "row" },
             h("button", { type: "button", class: "pbtn", id: "prod-" + d.id + "-" + i, "data-prod": key, "aria-expanded": String(po) }, h("span", { class: "tg", "aria-hidden": "true", text: po ? "−" : "+" }), h("span", { text: p.t })),
@@ -1386,8 +1437,8 @@ header.top { position: relative; }
       const top = lp.slice().sort((a, b) => b.bv - a.bv).slice(0, 10);
       const bot = lp.filter((c) => pos(c.p.lager) > 0).sort((a, b) => a.bv - b.bv || b.lv - a.lv).slice(0, 10);
       out.push(block("Topp och botten 10", "Produkterna i " + live.map((d) => d.namn).join(", ") + ", rankade på bruttovinst sedan lansering. Bottenlistan tar bara med produkter som har lager kvar, och lagervärdet visar hur mycket som är bundet.",
-        h("p", { class: "label", text: "Topp 10" }), ledger("s-topp", "Topp 10 på bruttovinst", tbCols, top.map(tbRow)),
-        h("p", { class: "label", text: "Botten 10" }), ledger("s-botten", "Botten 10 på bruttovinst", tbCols, bot.map(tbRow))));
+        h("p", { class: "label", text: "Topp 10" }), ledger("s-topp", "Topp 10 på bruttovinst", tbCols, top.map(tbRow), true),
+        h("p", { class: "label", text: "Botten 10" }), ledger("s-botten", "Botten 10 på bruttovinst", tbCols, bot.map(tbRow), true)));
     }
     out.push(noosBlock());
     out.push(...viewLager());
@@ -1689,6 +1740,12 @@ header.top { position: relative; }
     if (d) { const id = d.dataset.drop; if (UI.openDrops.has(id)) UI.openDrops.delete(id); else UI.openDrops.add(id); render(); const el = $("drop-" + id); if (el) el.focus(); return; }
     const sb = e.target.closest("button[data-stilla]");
     if (sb) { UI.stillaAll = sb.dataset.stilla === "all"; render(); const el = $(sb.id); if (el) el.focus(); return; }
+    const so = e.target.closest("button[data-sort]");
+    if (so) { const k = so.dataset.sort, first = k === "namn" ? 1 : -1; UI.sort = UI.sort.k !== k ? { k, dir: first } : UI.sort.dir === first ? { k, dir: -first } : { k: null, dir: -1 }; render(); const el = $(so.id); if (el) el.focus(); return; }
+    const ls = e.target.closest("button[data-lsort]");
+    if (ls) { const [id, i] = ls.dataset.lsort.split("|"), cur = UI.lsort[id], first = +i < 0 ? 1 : -1; if (!cur || cur.i !== +i) UI.lsort[id] = { i: +i, dir: first }; else if (cur.dir === first) UI.lsort[id] = { i: +i, dir: -first }; else delete UI.lsort[id]; render(); const el = $(ls.id); if (el) el.focus(); return; }
+    const af = e.target.closest("button[data-aktfold]");
+    if (af) { const id = af.dataset.aktfold; if (UI.aktHide.has(id)) UI.aktHide.delete(id); else UI.aktHide.add(id); try { localStorage.setItem("rb27.aktHide", JSON.stringify([...UI.aktHide])); } catch (x) {} render(); const el = $(af.id); if (el) el.focus(); return; }
     const ns = e.target.closest("button[data-noosst]");
     if (ns) { UI.noosStAll = ns.dataset.noosst === "all"; render(); const el = $(ns.id); if (el) el.focus(); return; }
     const nb = e.target.closest("button[data-noos]");
