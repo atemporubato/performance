@@ -32,6 +32,7 @@ module.exports = async (req, res) => {
     if (docs.sellthrough) {
       try {
         const st = await R.sellthrough(docs.sellthrough, shopifyql, gql, D);
+        try { await R.noos(st, shopifyql, gql, D); } catch (e) { out.fel.push("sellthrough: NOOS: " + e.message); }
         const extra = await R.sellthroughExtra(st, shopifyql, process.env.WINDSOR_API_KEY ? windsor : null, D);
         out.fel.push(...extra.map((x) => "sellthrough: " + x));
         for (const d of st.drops || []) if (d.tag) launchByTag[String(d.tag).toUpperCase()] = d.lansering;

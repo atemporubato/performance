@@ -42,7 +42,10 @@ function matcher(titles) {
       if (!p.c.length) return true;
       const sib = byStyle.get(p.s.join(" ")).filter((x) => x !== p);
       if (!sib.length) return p.c.filter(has).length >= Math.ceil(p.c.length / 2);
-      return sib.every((x) => { const d = p.c.filter((w) => !x.c.includes(w)); return !d.length || d.some(has); });
+      // syskon i samma stil: något av färgorden som skiljer dem åt ska finnas med. Är färgen en del av syskonets färg
+      // ("Black" mot "Black Cotton/Silk") får syskonets egna ord inte finnas i texten.
+      if (p.c.filter(has).length < Math.ceil(p.c.length / 2)) return false; // ett enstaka färgord som råkar stå i texten räcker inte
+      return sib.every((x) => { const d = p.c.filter((w) => !x.c.includes(w)); return d.length ? d.some(has) : p.c.every(has) && !x.c.filter((w) => !p.c.includes(w)).some(has); });
     }).map((p) => p.t);
   };
 }
@@ -116,22 +119,47 @@ async function sellthrough(doc, q, gql, D) {
       }
     }
     if (dr.dagar <= 91) {
-      const rows = table(await q(`FROM sales SHOW net_items_sold WHERE product_tags CONTAINS '${tag}' TIMESERIES day SINCE ${L} UNTIL today`));
+      // NOOS mäts inte mot målet dag 90 och räknas därför inte in i droppens kurva
+      const rows = table(await q(`FROM sales SHOW net_items_sold WHERE product_tags CONTAINS '${tag}' AND product_tags NOT CONTAINS 'NOOS' TIMESERIES day SINCE ${L} UNTIL today`));
       const by = new Map(rows.map((r) => [String(r.day).slice(0, 10), num(r.net_items_sold)]));
       const k = [[0, 0]]; let c = 0;
       for (let i = 1; i <= Math.min(90, dr.dagar); i++) { c += by.get(addDays(L, i - 1)) || 0; k.push([i, c]); }
-      dr.kurva = k;
+      dr.kurva = k; dr.kurvaUtanNoos = true;
     }
   }
   doc.uppdaterad = D;
   return doc;
 }
 
+/* NOOS: aktiva produkter med taggen NOOS, lager per storlek och sålda enheter per vecka de senaste 60 hela veckorna
+   (utan gåvor). Sidan jämför de senaste 8 veckorna med samma veckor i fjol. */
+const NOOS_VECKOR = 60;
+async function noos(doc, q, gql, D) {
+  const wd = (new Date(D + "T00:00:00Z").getUTCDay() + 6) % 7, mon = addDays(D, -wd); // måndagen i innevarande vecka
+  const weeks = []; for (let k = NOOS_VECKOR; k >= 1; k--) weeks.push(addDays(mon, -7 * k));
+  const nodes = []; let after = null;
+  for (let page = 0; page < 8; page++) {
+    const d = await gql(`query($a:String){ products(first:25, after:$a, query:"tag:NOOS status:active"){ nodes{ title status productType totalInventory variants(first:30){ nodes{ title inventoryQuantity } } } pageInfo{ hasNextPage endCursor } } }`, { a: after });
+    nodes.push(...d.products.nodes);
+    if (!d.products.pageInfo.hasNextPage) break;
+    after = d.products.pageInfo.endCursor;
+  }
+  const rows = table(await q(`FROM sales SHOW net_items_sold WHERE product_tags CONTAINS 'NOOS' AND ${NOGIFT} GROUP BY product_title, week SINCE ${weeks[0]} UNTIL ${addDays(mon, -1)} LIMIT 6000`));
+  const idx = new Map(weeks.map((w, i) => [w, i])), by = new Map();
+  for (const r of rows) { const i = idx.get(String(r.week).slice(0, 10)); if (i == null || !r.product_title) continue; const k = norm(r.product_title); if (!by.has(k)) by.set(k, new Array(NOOS_VECKOR).fill(0)); by.get(k)[i] += num(r.net_items_sold); }
+  doc.noos = { sista: addDays(mon, -1), produkter: nodes.map((p) => {
+    const vs = p.variants.nodes.filter((v) => v.title && v.title !== "Default Title");
+    return { t: p.title, typ: p.productType || "", klass: "NOOS", status: p.status, lager: p.totalInventory, st: vs.length > 1 ? vs.map((v) => ({ s: v.title, l: num(v.inventoryQuantity), u: 0 })) : undefined, v: by.get(norm(p.title)) || new Array(NOOS_VECKOR).fill(0) };
+  }) };
+  return doc.noos;
+}
+
 /* Storlekar som säljer mest per produkttyp senaste året, gifting och giveaways från Shopify, produktannonser i Meta
    och förra årets motsvarande drop. Varje del för sig: fel i en del stoppar inte de andra. */
 async function sellthroughExtra(doc, q, windsor, D) {
   const errors = [];
-  const drops = doc.drops || [], titles = drops.flatMap((d) => (d.produkter || []).map((p) => p.t));
+  // NOOS-plaggen följs också, även de som inte hör till någon drop
+  const drops = doc.drops || [], titles = drops.flatMap((d) => (d.produkter || []).map((p) => p.t)).concat(((doc.noos && doc.noos.produkter) || []).map((p) => p.t));
   const known = new Set(titles.map(norm)), match = matcher([...new Set(titles)]);
   // en träff mer än en vecka före produktens lansering gäller ett annat plagg med liknande namn
   const launch = new Map();
@@ -332,4 +360,4 @@ async function utfall(doc, q, windsor, D) {
   return { doc, errors };
 }
 
-module.exports = { sellthrough, sellthroughExtra, lastYear, matcher, lager, utfall, table, stockholmDate, norm };
+module.exports = { sellthrough, sellthroughExtra, noos, lastYear, matcher, lager, utfall, table, stockholmDate, norm };

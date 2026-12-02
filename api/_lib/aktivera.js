@@ -38,7 +38,8 @@ function stats(p, dagar) {
 }
 function candidates(d, g) {
   if (d.dagar < 7) return [];
-  return (Array.isArray(d.produkter) ? d.produkter : []).filter((p) => isActive(p) && pos(p.lager) > 0 && !(d.dagar >= 90 && p.klass === "NOOS")).map((p) => {
+  // NOOS mäts inte mot målet dag 90, de följs mot sin egen historik (noosCandidates)
+  return (Array.isArray(d.produkter) ? d.produkter : []).filter((p) => isActive(p) && pos(p.lager) > 0 && p.klass !== "NOOS").map((p) => {
     const x = stats(p, d.dagar), val = d.dagar >= 90 ? x.sttd : x.prog;
     return { p, x, val, d, gap: g - n(val), behind: Math.max(0, Math.ceil(g * x.avail - n(val) * x.avail - 1e-9)) };
   }).filter((c) => c.val != null && c.gap > 0 && c.behind > 0).sort((a, b) => b.behind - a.behind);
@@ -53,6 +54,37 @@ function action(c, g) {
   if (rel >= STEG[2] || pos(c.p.lager) < GIFT_MIN) return { label: "Newsletter + Content-push + Meta", steg: "c" };
   return { label: "Newsletter / Content-push / Meta / Gifting", steg: "k" };
 }
+
+/* NOOS: sålt de senaste 8 hela veckorna mot samma veckor i fjol. Fanns plagget inte då, eller sålde under 3, jämförs med
+   plaggets eget snitt per 8 veckor. p.v = sålda enheter per vecka, äldst först, 60 hela veckor. */
+const NOOS_V = 8, NOOS_MIN = 3, NOOS_OK = 0.8;
+function noosStats(p) {
+  const v = Array.isArray(p.v) ? p.v.map(n) : [], len = v.length;
+  if (len < 2 * NOOS_V) return null;
+  const sum = (a, b) => { let s = 0; for (let i = Math.max(0, a); i < Math.min(len, b); i++) s += v[i]; return s; };
+  const nu = sum(len - NOOS_V, len), fore = sum(len - 2 * NOOS_V, len - NOOS_V), ly = len >= 52 + NOOS_V ? sum(len - 52 - NOOS_V, len - 52) : null;
+  let ref = null, src = null;
+  if (ly != null && ly >= NOOS_MIN) { ref = ly; src = "fjol"; }
+  else {
+    const first = v.findIndex((x) => x > 0), w = len - NOOS_V - first;
+    if (first >= 0 && w >= NOOS_V) { const s = sum(first, len - NOOS_V) / w * NOOS_V; if (s >= NOOS_MIN) { ref = s; src = "snitt"; } }
+  }
+  // utan historik att jämföra med: plagg med lager som nästan inte säljer tas ändå med (trog)
+  const lager = pos(p.lager), trog = ref == null && lager >= GIFT_MIN && nu < NOOS_MIN;
+  return { nu, fore, ly, ref, src, rel: ref ? Math.max(0, nu) / ref : null, lager, trog, behind: ref ? Math.max(0, Math.ceil(ref - nu - 1e-9)) : trog ? NOOS_MIN - Math.max(0, nu) : 0 };
+}
+const noosList = (D) => (D && D.noos && Array.isArray(D.noos.produkter) ? D.noos.produkter : []).map((p) => ({ p, x: noosStats(p) })).filter((c) => c.x);
+// behöver aktiveras: ligger ute, har lager, säljer under 80 % av historiken och minst 3 enheter mindre, eller är trög utan historik
+const noosNeed = (c) => isActive(c.p) && c.x.lager > 0 && (c.x.trog || (c.x.rel != null && c.x.rel < NOOS_OK && c.x.behind >= 3));
+const noosCandidates = (D) => noosList(D).filter(noosNeed).map((c) => Object.assign(c, { behind: c.x.behind })).sort((a, b) => b.behind - a.behind);
+function noosAction(c) {
+  if (c.x.trog) return { label: "Newsletter + Content-push + Meta", steg: "c" };
+  if (c.behind < 4) return { label: "Lyft i kanalerna", steg: "v", fa: true };
+  if (c.x.rel >= STEG[1]) return { label: "Newsletter", steg: "n" };
+  if (c.x.rel >= STEG[2] || c.x.lager < GIFT_MIN) return { label: "Newsletter + Content-push + Meta", steg: "c" };
+  return { label: "Newsletter / Content-push / Meta / Gifting", steg: "k" };
+}
+const noosText = (x) => num(Math.max(0, x.nu)) + (x.nu === 1 ? " såld" : " sålda") + " på 8 veckor, " + (x.src === "fjol" ? num(x.ref) + " samma veckor i fjol" : x.src === "snitt" ? "eget snitt " + num(x.ref) : "ingen historik att jämföra med");
 
 function sizes(p, storlekar) {
   const st = Array.isArray(p.st) ? p.st : null; if (!st || st.length < 2) return null;
@@ -114,4 +146,4 @@ function effText(e) {
   return "Före " + group(e.rb, 1) + " per dag, efter " + group(e.ra, 1) + " per dag i " + e.na + " dagar" + (e.na < 14 ? " hittills" : "") + ": " + (ex > 0 ? "+" + ex : ex < 0 ? group(ex, 0) : "ingen skillnad") + (ex ? (Math.abs(ex) === 1 ? " enhet" : " enheter") : "") + " mot takten före.";
 }
 
-module.exports = { n, pos, group, pct, num, dnum, dshort, dlong, STEG, GIFT_MIN, TOP, BOT, segment, isActive, goal, stats, candidates, action, sizes, sizeFlag, events, effect, effText };
+module.exports = { n, pos, group, pct, num, dnum, dshort, dlong, STEG, GIFT_MIN, TOP, BOT, segment, isActive, goal, stats, candidates, action, noosStats, noosList, noosCandidates, noosAction, noosText, sizes, sizeFlag, events, effect, effText };

@@ -1039,10 +1039,11 @@ header.top { position: relative; }
         ord: sum(ps, "ord"), ret: sum(ps, "ret"), retp: sum(ps, "ord") > 0 ? sum(ps, "ret") / sum(ps, "ord") : null,
         need: Math.max(0, Math.ceil(g * avail - (dagar >= 90 ? sum(ps, "u90") : utd) - 1e-9)) };
     };
-    const cells = (x) => [h("td", { text: fmt(x.avail, "n") }), h("td", { class: "hl", text: fmt(x.utd, "n") }), h("td", { text: fmt(x.lager, "n") }),
+    // fri = raden mäts inte mot målet dag 90 (NOOS)
+    const cells = (x, fri) => [h("td", { text: fmt(x.avail, "n") }), h("td", { class: "hl", text: fmt(x.utd, "n") }), h("td", { text: fmt(x.lager, "n") }),
       h("td", { class: "gs", text: fmt(x.sttd, "pct") }), h("td", { text: fmt(x.st30, "pct") }), h("td", { text: fmt(x.st60, "pct") }),
-      h("td", { class: "hl" + (x.isProg ? " prog" : "") + (x.prog == null ? "" : (x.prog >= g ? " ok" : " under")), text: fmt(x.prog, "pct") }),
-      h("td", { class: "gs" + (x.need ? "" : " ok"), text: x.need ? fmt(x.need, "n") : "Nått" }),
+      fri ? h("td", { class: "hl", text: "–" }) : h("td", { class: "hl" + (x.isProg ? " prog" : "") + (x.prog == null ? "" : (x.prog >= g ? " ok" : " under")), text: fmt(x.prog, "pct") }),
+      fri ? h("td", { class: "gs", text: "–" }) : h("td", { class: "gs" + (x.need ? "" : " ok"), text: x.need ? fmt(x.need, "n") : "Nått" }),
       h("td", { class: "gs" + (x.retp != null && x.retp >= 0.25 && x.ord >= 4 ? " hiret" : ""), text: fmt(x.retp, "pct") }), h("td", { class: "gs", text: fmt(x.netto, "tkr") })];
     const thead = () => h("thead", null,
       h("tr", { class: "grp" }, h("th", { class: "lbl", rowSpan: 2 }), h("th", { colSpan: 3, scope: "colgroup", text: "Antal enheter" }), h("th", { class: "gs", colSpan: 4, scope: "colgroup", text: "Sell-through" }),
@@ -1067,7 +1068,8 @@ header.top { position: relative; }
       if (rel >= STEG[2] || pos(c.p.lager) < GIFT_MIN) return ["Newsletter + Content-push + Meta", "c", "Segmenterat nyhetsbrev till " + seg + ". Nya stylingbilder i Instagram och en produktannons i Meta (bild med produktlänk) i retargeting mot Engaged 30d och Visitors 180d."];
       return ["Newsletter / Content-push / Meta / Gifting", "k", "Eget nyhetsbrev till " + seg + ", nya stylingbilder i Instagram, en produktannons i Meta både i retargeting och prospecting, och gifting av två till tre plagg till profiler som bär dem i sina kanaler."];
     };
-    const candidates = (d) => (d.dagar < 7 ? [] : (Array.isArray(d.produkter) ? d.produkter : []).filter((p) => isActive(p) && pos(p.lager) > 0 && !(d.dagar >= 90 && p.klass === "NOOS")).map((p) => {
+    // NOOS mäts inte mot målet dag 90, de följs mot sin egen historik i rutan NOOS
+    const candidates = (d) => (d.dagar < 7 ? [] : (Array.isArray(d.produkter) ? d.produkter : []).filter((p) => isActive(p) && pos(p.lager) > 0 && p.klass !== "NOOS").map((p) => {
       const x = stats([p], d.dagar), val = d.dagar >= 90 ? x.sttd : x.prog;
       return { p, x, val, d, gap: g - n(val), behind: Math.max(0, Math.ceil(g * x.avail - n(val) * x.avail - 1e-9)) };
     }).filter((c) => c.val != null && c.gap > 0 && c.behind > 0).sort((a, b) => b.behind - a.behind));
@@ -1239,21 +1241,82 @@ header.top { position: relative; }
       return h("tr", { class: "pdet" }, h("td", { colSpan: 11 }, h("div", { class: "pdet-in" }, left, right)));
     };
 
+    /* NOOS: sålt de senaste 8 hela veckorna mot samma veckor i fjol, eller mot plaggets eget snitt per 8 veckor när det
+       inte fanns då. p.v = sålda enheter per vecka, äldst först. Samma räkning finns i api/_lib/aktivera.js. */
+    const NOOS_V = 8, NOOS_MIN = 3, NOOS_OK = 0.8;
+    const noosStats = (p) => {
+      const v = Array.isArray(p.v) ? p.v.map(n) : [], len = v.length;
+      if (len < 2 * NOOS_V) return null;
+      const sm = (a, b) => { let s = 0; for (let i = Math.max(0, a); i < Math.min(len, b); i++) s += v[i]; return s; };
+      const nu = sm(len - NOOS_V, len), fore = sm(len - 2 * NOOS_V, len - NOOS_V), ly = len >= 52 + NOOS_V ? sm(len - 52 - NOOS_V, len - 52) : null;
+      let ref = null, src = null;
+      if (ly != null && ly >= NOOS_MIN) { ref = ly; src = "fjol"; }
+      else {
+        const first = v.findIndex((x) => x > 0), w = len - NOOS_V - first;
+        if (first >= 0 && w >= NOOS_V) { const s = sm(first, len - NOOS_V) / w * NOOS_V; if (s >= NOOS_MIN) { ref = s; src = "snitt"; } }
+      }
+      // utan historik att jämföra med: plagg med lager som nästan inte säljer tas ändå med (trog)
+      const lager = pos(p.lager), trog = ref == null && lager >= GIFT_MIN && nu < NOOS_MIN;
+      return { nu, fore, ly, ref, src, rel: ref ? Math.max(0, nu) / ref : null, lager, trog, behind: ref ? Math.max(0, Math.ceil(ref - nu - 1e-9)) : trog ? NOOS_MIN - Math.max(0, nu) : 0 };
+    };
+    const noosAction = (c) => {
+      const seg = segment(c.p);
+      if (c.x.trog) return ["Newsletter + Content-push + Meta", "c", "Säljer nästan inget och har ingen historik att jämföra med. Segmenterat nyhetsbrev till " + seg + ", nya stylingbilder i Instagram och en produktannons i Meta i retargeting."];
+      if (c.x.behind < 4) return ["Lyft i kanalerna", "v", "Få enheter skiljer. Lägg högt på startsidan och i kategorin och visa i stories."];
+      if (c.x.rel >= STEG[1]) return ["Newsletter", "n", "Segmenterat nyhetsbrev till " + seg + "."];
+      if (c.x.rel >= STEG[2] || c.x.lager < GIFT_MIN) return ["Newsletter + Content-push + Meta", "c", "Segmenterat nyhetsbrev till " + seg + ". Nya stylingbilder i Instagram och en produktannons i Meta (bild med produktlänk) i retargeting mot Engaged 30d och Visitors 180d."];
+      return ["Newsletter / Content-push / Meta / Gifting", "k", "Eget nyhetsbrev till " + seg + ", nya stylingbilder i Instagram, en produktannons i Meta både i retargeting och prospecting, och gifting av två till tre plagg till profiler som bär dem i sina kanaler."];
+    };
+    const noosBlock = () => {
+      const N = D.noos && Array.isArray(D.noos.produkter) ? D.noos.produkter : null;
+      if (!N) return block("NOOS", "NOOS mäts inte mot målet dag 90 utan mot sin egen historik: sålt de senaste 8 veckorna mot samma veckor förra året. Underlaget hämtas vid nästa uppdatering, 05:00.");
+      const all = N.map((p) => ({ p, x: noosStats(p) })).filter((c) => c.x);
+      const need = (c) => isActive(c.p) && c.x.lager > 0 && (c.x.trog || (c.x.rel != null && c.x.rel < NOOS_OK && c.x.behind >= 3));
+      const cand = all.filter(need).sort((a, b) => b.x.behind - a.x.behind);
+      const nu = all.reduce((s, c) => s + c.x.nu, 0), ly = all.reduce((s, c) => s + n(c.x.ly), 0), fore = all.reduce((s, c) => s + c.x.fore, 0);
+      const refTxt = (x) => (x.src === "fjol" ? fmt(x.ref, "n") + " samma veckor i fjol" : x.src === "snitt" ? "eget snitt " + fmt(x.ref, "n") : "ingen historik");
+      const item = (c) => { const [txt, cls, tip] = noosAction(c), z = sizes(c.p), ev = events(c.p.t), last = ev[ev.length - 1];
+        return h("li", null,
+          h("span", { class: "nm" }, c.p.t, h("small", { text: c.p.typ || "" })),
+          h("span", { class: "num", text: fmt(Math.max(0, c.x.nu), "n") + (c.x.nu === 1 ? " såld" : " sålda") + " på 8 veckor" }),
+          h("span", { class: "num", text: refTxt(c.x) }),
+          h("span", { class: "act " + cls, text: txt }), h("span", { class: "tip", text: tip }),
+          z && z.flag ? h("span", { class: "hist1 flag", text: sizeFlag(z) + " Aktivering hjälper mindre när storlekarna som säljer saknas." }) : null,
+          last ? h("span", { class: "hist1", text: "Senast: " + last.typ + " " + dshort(last.d) + (ev.length > 1 ? " (" + ev.length + " aktiveringar)" : "") + "." }) : null); };
+      const shown = UI.noosStAll ? all.slice().sort((a, b) => b.x.nu - a.x.nu) : cand;
+      const cols = [{ label: "Sålt 8 veckor", cls: "hl" }, { label: "Samma veckor i fjol" }, { label: "Mot historiken", cls: "gs" }, { label: "8 veckor före" }, { label: "I lager" }, { label: "Läge", cls: "gs" }];
+      const rows = shown.map((c) => { const z = sizes(c.p); return { label: c.p.t, sub: (c.p.typ || "") + (z && z.flag ? " · " + (z.slut.length ? "nyckelstorlek slut" : "skev storlek") : ""), cells: [fmt(c.x.nu, "n"),
+        c.x.src === "fjol" ? fmt(c.x.ref, "n") : c.x.src === "snitt" ? fmt(c.x.ref, "n") + " (eget snitt)" : (c.x.ly ? fmt(c.x.ly, "n") : "–"),
+        c.x.rel == null ? "–" : { text: fmt(c.x.rel, "pct"), cls: c.x.rel >= 1 ? "okc" : c.x.rel < NOOS_OK ? "underc" : "" },
+        fmt(c.x.fore, "n"), c.x.lager ? fmt(c.x.lager, "n") : "Slut",
+        need(c) ? noosAction(c)[0] : c.x.rel == null ? "För lite att jämföra" : !c.x.lager ? "Slut i lager" : c.x.rel >= 1 ? "Över historiken" : c.x.rel >= NOOS_OK ? "I takt" : "Få enheter skiljer"] }; });
+      const toggle = h("div", { class: "seg", role: "group", "aria-label": "Visa NOOS" },
+        h("button", { type: "button", id: "noosst-flag", "data-noosst": "flag", "aria-pressed": String(!UI.noosStAll), text: "Behöver aktiveras · " + cand.length }),
+        h("button", { type: "button", id: "noosst-all", "data-noosst": "all", "aria-pressed": String(!!UI.noosStAll), text: "Alla NOOS · " + all.length }));
+      return block("NOOS", "NOOS mäts inte mot målet dag 90 utan mot sin egen historik. De senaste 8 veckorna, till och med " + dfmt(D.noos.sista) + ", sålde NOOS " + fmt(nu, "n") + " enheter, mot " + fmt(ly, "n") + " samma veckor förra året och " + fmt(fore, "n") + " de 8 veckorna innan. Plagg som inte fanns förra året räknas med i årets siffra.",
+        h("div", { class: "aktiv" }, h("div", null, h("span", { class: "label", text: "Behöver aktiveras" }),
+          ...(cand.length ? [h("ul", null, ...cand.slice(0, 8).map(item)), ...(cand.length > 8 ? [h("p", { class: "more", text: "Och " + (cand.length - 8) + " till, se tabellen." })] : [])] : [h("p", { text: "Inget NOOS-plagg med lager säljer klart under sin historik." })]))),
+        h("div", { class: "subbar" }, toggle),
+        rows.length ? ledger("s-noosst", "NOOS mot historiken", cols, rows) : h("p", { text: "Inget NOOS-plagg behöver aktiveras just nu." }));
+    };
+
     const allOpen = D.drops.length > 0 && D.drops.every((d) => UI.openDrops.has(d.id));
     const seg = h("div", { class: "seg", role: "group", "aria-label": "Öppna eller stäng alla drops" },
       h("button", { type: "button", id: "sell-open", "data-sell": "open", "aria-pressed": String(allOpen), text: "Öppna alla" }),
       h("button", { type: "button", id: "sell-close", "data-sell": "close", "aria-pressed": String(UI.openDrops.size === 0), text: "Stäng alla" }));
     const malCtl = h("label", { class: "malctl", htmlFor: "f-sellthrough-mal90" }, h("span", { class: "label", text: "Mål sell-through efter 90 dagar" }),
       canEdit ? h("input", { class: "cell", id: "f-sellthrough-mal90", type: "text", inputMode: "decimal", autocomplete: "off", value: group(mal, 0), "data-doc": "sellthrough", "data-path": JSON.stringify(["mal90"]), "data-unit": "raw" }) : h("span", { text: group(mal, 0) }), h("span", { class: "muted", text: "%" }));
-    const out = [block("Sell-through per drop", "Målet är " + group(mal, 0) + " % sell-through 90 dagar efter lansering. Varje drop visar sålda enheter, prognosen för dag 90 i nuvarande säljtakt och vilka plagg som behöver aktiveras. Öppna en drop för att se varje produkt. Läget per " + dfmt(D.uppdaterad) + ".", h("div", { class: "sellbar" }, seg, malCtl, akt ? h("button", { type: "button", class: "aktbtn", "data-akt-new": "", text: "Logga aktivering" }) : null))];
+    const out = [block("Sell-through per drop", "Målet är " + group(mal, 0) + " % sell-through 90 dagar efter lansering. Varje drop visar sålda enheter, prognosen för dag 90 i nuvarande säljtakt och vilka plagg som behöver aktiveras. Öppna en drop för att se varje produkt. NOOS mäts inte mot målet utan mot sin egen historik, längre ner på sidan. Läget per " + dfmt(D.uppdaterad) + ".", h("div", { class: "sellbar" }, seg, malCtl, akt ? h("button", { type: "button", class: "aktbtn", "data-akt-new": "", text: "Logga aktivering" }) : null))];
 
     for (const d of D.drops) {
       const ps = Array.isArray(d.produkter) ? d.produkter : [];
-      const open = UI.openDrops.has(d.id), T = stats(ps, d.dagar);
+      // droppen mäts utan NOOS, som följs mot sin egen historik längre ner
+      const ms = ps.filter((p) => p.klass !== "NOOS"), nNoos = ps.length - ms.length;
+      const open = UI.openDrops.has(d.id), T = stats(ms, d.dagar);
       const head = h("header", { class: "drophead" },
         h("button", { type: "button", class: "dropbtn", id: "drop-" + d.id, "data-drop": d.id, "aria-expanded": String(open) },
           h("span", { class: "tog", "aria-hidden": "true", text: open ? "−" : "+" }), h("span", { class: "dn", text: d.namn })),
-        h("span", { class: "dmeta", text: dfmt(d.lansering) + " · dag " + d.dagar + " · " + ps.length + " produkter" }),
+        h("span", { class: "dmeta", text: dfmt(d.lansering) + " · dag " + d.dagar + " · " + ms.length + " produkter" + (nNoos ? " och " + nNoos + " NOOS" : "") }),
         h("div", { class: "kpis" }, kpi("Sålda enheter", fmt(T.utd, "n") + " av " + fmt(T.avail, "n"), "big"), kpi("Sell-through hittills", fmt(T.sttd, "pct")),
           kpi(d.dagar >= 90 ? "Sell-through dag 90" : "Prognos dag 90", T.prog == null ? "För tidigt" : fmt(T.prog, "pct"), T.prog == null ? null : (T.prog >= g ? "ok" : "under")),
           kpi("Enheter i lager", fmt(T.lager, "n")), kpi("Returer", T.retp == null ? "–" : fmt(T.retp, "pct")), kpi("Netto", tkr(T.netto))));
@@ -1272,21 +1335,28 @@ header.top { position: relative; }
       const t = h("table", { class: "grid sell" });
       t.append(thead());
       const ci = UI.curve[d.id], cp = ci != null ? ps[ci] : null;
-      const cv = h("div", { class: "cvwrap" }, ps.length ? curveBar(d, ps) : null, cp ? prodCurve(d, cp) : curve(d, T));
+      // kurvan hämtas utan NOOS från och med nästa uppdatering; till dess dras NOOS-plaggens dagsförsäljning av här
+      let dk = d;
+      if (nNoos && !d.kurvaUtanNoos && Array.isArray(d.kurva)) {
+        const nz = ps.filter((p) => p.klass === "NOOS" && Array.isArray(p.dag)); let c = 0;
+        dk = Object.assign({}, d, { kurva: d.kurva.map((pt, i) => { if (i > 0) c += nz.reduce((s, p) => s + n(p.dag[i - 1]), 0); return Array.isArray(pt) ? [pt[0], pt[1] - c] : pt; }) });
+      }
+      const cv = h("div", { class: "cvwrap" }, ps.length ? curveBar(d, ps) : null, cp ? prodCurve(d, cp) : curve(dk, T));
       const tb = h("tbody");
       for (const [k, label] of KL) {
         const sel = ps.filter((p) => p.klass === k);
         if (!sel.length) continue;
-        tb.append(h("tr", { class: "klass" }, h("th", { class: "lbl", scope: "row", text: label + " · " + sel.length }), ...cells(stats(sel, d.dagar))));
+        const fri = k === "NOOS";
+        tb.append(h("tr", { class: "klass" }, h("th", { class: "lbl", scope: "row" }, label + " · " + sel.length, fri ? h("small", { text: "mäts mot historiken, se NOOS längre ner" }) : null), ...cells(stats(sel, d.dagar), fri)));
         if (open) for (const p of sel.slice().sort((a, b) => n(b.utd) - n(a.utd))) {
           const i = ps.indexOf(p), key = d.id + "|" + i, po = UI.openProds.has(key), z = sizes(p), ne = events(p.t).length;
           tb.append(h("tr", { class: "prod" + (po ? " popen" : "") }, h("th", { class: "lbl", scope: "row" },
             h("button", { type: "button", class: "pbtn", id: "prod-" + d.id + "-" + i, "data-prod": key, "aria-expanded": String(po) }, h("span", { class: "tg", "aria-hidden": "true", text: po ? "−" : "+" }), h("span", { text: p.t })),
-            h("small", { text: p.typ || "" }), z && z.flag ? h("span", { class: "chip warn", text: z.slut.length ? "Storlek slut" : "Skev storlek" }) : null, ne ? h("span", { class: "chip akt", text: ne + " akt." }) : null), ...cells(stats([p], d.dagar))));
+            h("small", { text: p.typ || "" }), z && z.flag ? h("span", { class: "chip warn", text: z.slut.length ? "Storlek slut" : "Skev storlek" }) : null, ne ? h("span", { class: "chip akt", text: ne + " akt." }) : null), ...cells(stats([p], d.dagar), fri)));
           if (po) tb.append(prodDetail(d, p, i));
         }
       }
-      tb.append(h("tr", { class: "sum" }, h("th", { class: "lbl", scope: "row", text: "Totalt" }), ...cells(T)));
+      tb.append(h("tr", { class: "sum" }, h("th", { class: "lbl", scope: "row", text: nNoos ? "Totalt utan NOOS" : "Totalt" }), ...cells(T)));
       t.append(tb);
       out.push(h("section", { class: "drop" + (open ? " open" : "") }, head, status, lyBox(d, T), cv, aktivBox(d, ps), h("div", { class: "scroller", id: "s-sell-" + d.id, tabIndex: 0, role: "region", "aria-label": "Sell-through " + d.namn }, t)));
     }
@@ -1315,16 +1385,18 @@ header.top { position: relative; }
         h("p", { class: "label", text: "Topp 10" }), ledger("s-topp", "Topp 10 på bruttovinst", tbCols, top.map(tbRow)),
         h("p", { class: "label", text: "Botten 10" }), ledger("s-botten", "Botten 10 på bruttovinst", tbCols, bot.map(tbRow))));
     }
+    out.push(noosBlock());
     out.push(...viewLager());
     out.push(h("section", { class: "block" }, h("ul", { class: "notes" },
       h("li", null, h("b", { text: "Returer" }), " = returnerade enheter delat med beställda enheter sedan lansering. Rött från 25 %, när minst fyra enheter är beställda."),
       h("li", null, h("b", { text: "Sell-through" }), " = sålda enheter netto efter returer, delat med tillgängligt antal. 30 och 60 dagar räknas från lanseringen. Ett streck betyder att droppen inte har varit ute så länge än."),
       h("li", null, h("b", { text: "Dag 90" }), " = faktiskt utfall för drops som passerat 90 dagar. För yngre drops är det en prognos i kursiv: sålt hittills plus säljtakten de senaste 14 dagarna gånger de dagar som återstår, som mest tillgängligt antal. Mellan dag 7 och 14 används takten sedan lansering. Takten brukar avta, så prognosen är snarare hög än låg."),
-      h("li", null, h("b", { text: "Behöver aktiveras" }), " = produkter som ligger ute i butiken, har lager kvar och hamnar under målet i nuvarande takt, sorterade efter hur många enheter som saknas. Förslaget trappas upp efter prognosen för dag 90: minst " + group(mal * STEG[0], 0) + " % ger lyft i kanalerna, minst " + group(mal * STEG[1], 0) + " % segmenterat nyhetsbrev, minst " + group(mal * STEG[2], 0) + " % nyhetsbrev och content-push, och under det även gifting om minst " + GIFT_MIN + " enheter finns i lager. Saknas färre än 4 enheter föreslås bara lyft i kanalerna. Segmentet för nyhetsbrevet följer produkttypen. För drops äldre än 90 dagar jämförs sell-through hittills med målet, NOOS räknas inte med, och förslaget blir nyhetsbrev nästa säsong eller utförsäljning. Kostymer paras inte ihop med byxor."),
+      h("li", null, h("b", { text: "Behöver aktiveras" }), " = produkter som ligger ute i butiken, har lager kvar och hamnar under målet i nuvarande takt, sorterade efter hur många enheter som saknas. Förslaget trappas upp efter prognosen för dag 90: minst " + group(mal * STEG[0], 0) + " % ger lyft i kanalerna, minst " + group(mal * STEG[1], 0) + " % segmenterat nyhetsbrev, minst " + group(mal * STEG[2], 0) + " % nyhetsbrev och content-push, och under det även gifting om minst " + GIFT_MIN + " enheter finns i lager. Saknas färre än 4 enheter föreslås bara lyft i kanalerna. Segmentet för nyhetsbrevet följer produkttypen. För drops äldre än 90 dagar jämförs sell-through hittills med målet, och förslaget blir nyhetsbrev nästa säsong eller utförsäljning. NOOS räknas aldrig med här. Kostymer paras inte ihop med byxor."),
+      h("li", null, h("b", { text: "NOOS" }), " = produkter med taggen NOOS i Shopify. De mäts inte mot målet dag 90 och räknas inte in i droppens sell-through, prognos eller kurva. I stället jämförs sålda enheter de senaste 8 hela veckorna, utan gåvor, med samma veckor förra året. Fanns plagget inte då, eller sålde färre än 3, jämförs med plaggets eget snitt per 8 veckor sedan första försäljningen, som mest ett år bakåt. Ett plagg behöver aktiveras när det har lager, säljer under " + group(NOOS_OK * 100, 0) + " % av jämförelsen och ligger minst 3 enheter efter. Plagg utan historik tas med när de har minst " + GIFT_MIN + " i lager och sålt färre än 3 på 8 veckor. Förslaget trappas upp på samma sätt som för dropparna: från " + group(STEG[1] * 100, 0) + " % nyhetsbrev, från " + group(STEG[2] * 100, 0) + " % nyhetsbrev, content och Meta, och under det även gifting om minst " + GIFT_MIN + " enheter finns i lager. Med få sålda enheter per plagg slår enstaka köp igenom, så läs listan som en signal."),
       h("li", null, h("b", { text: "Nyckelstorlekar" }), " = de två till tre storlekar som tillsammans står för minst 55 % av försäljningen i produkttypen senaste året, bland de storlekar produkten finns i. Flaggan visas när en nyckelstorlek är slut, eller när nyckelstorlekarna är mindre än hälften så stor del av lagret som av försäljningen. Öppna en produkt för att se storlekarna."),
       h("li", null, h("b", { text: "Aktiveringar" }), " loggas av teamet med knappen Logga aktivering. Fyra saker kommer in automatiskt: gifting och giveaways från ordrar med taggen Influencer eller Giveaway i Shopify, Meta-annonser när annonsnamnet innehåller produktens namn och färg (till exempel \"IMG | R Shirt Indigo Denim\"), inlägg på Instagram när bildtexten nämner produkten och färgen, och skickade Klaviyo-kampanjer när kampanjnamnet eller ämnesraden gör det. Ett nyhetsbrev där plagget bara finns med i innehållet, och stories, behöver loggas för hand. Effekten är takten de 14 dagarna före mot dagarna efter, högst 14, räknat utan gåvor. Lanseringens första vecka räknas inte in i takten före, och en aktivering före dag 12 får ingen jämförelse. Grönt när det sålt minst två enheter mer än takten före och takten ökat minst 50 %."),
       h("li", null, h("b", { text: "Förra året" }), " = droppen med samma namn ett år tidigare (taggen med året minus ett, till exempel AW25DROP2), med lanseringen där försäljningen startade. Finns ingen sådan drop jämförs med produkttypen som dominerar droppen, utom NOOS, från samma datum förra året. Sell-through räknas som sålt delat med sålt plus lager dag 90."),
-      h("li", null, h("b", { text: "Tillgängligt" }), " = sålt sedan lansering plus dagens lagersaldo i Shopify. För NOOS och re-stock räknas alltså även lager som fanns före droppen."),
+      h("li", null, h("b", { text: "Tillgängligt" }), " = sålt sedan lansering plus dagens lagersaldo i Shopify. För re-stock räknas alltså även lager som fanns före droppen."),
       h("li", null, h("b", { text: "Klass" }), ": NOOS har taggen NOOS. Nyhet är en produkt som skapades i Shopify högst 180 dagar före droppen. Övriga är Seasonal re-stock."),
       h("li", null, "Data från Shopify, hämtad " + dfmt(D.uppdaterad) + ". Drops följer taggarna SS26DROP1, SS26DROP2, AW26DROP1, AW26DROP2 och AW26COATS."))));
     return out;
@@ -1613,6 +1685,8 @@ header.top { position: relative; }
     if (d) { const id = d.dataset.drop; if (UI.openDrops.has(id)) UI.openDrops.delete(id); else UI.openDrops.add(id); render(); const el = $("drop-" + id); if (el) el.focus(); return; }
     const sb = e.target.closest("button[data-stilla]");
     if (sb) { UI.stillaAll = sb.dataset.stilla === "all"; render(); const el = $(sb.id); if (el) el.focus(); return; }
+    const ns = e.target.closest("button[data-noosst]");
+    if (ns) { UI.noosStAll = ns.dataset.noosst === "all"; render(); const el = $(ns.id); if (el) el.focus(); return; }
     const nb = e.target.closest("button[data-noos]");
     if (nb) { UI.noosAll = nb.dataset.noos === "all"; render(); const el = $(nb.id); if (el) el.focus(); return; }
     const b = e.target.closest("button[data-sell]"); if (!b) return;
@@ -1637,6 +1711,9 @@ header.top { position: relative; }
       kids.push(h("div", { class: "dg", text: d.namn }));
       for (const p of ps) kids.push(h("label", null, h("input", { type: "checkbox", value: p.t, checked: checked.has(p.t) }), p.t));
     }
+    const inDrop = new Set((D.drops || []).flatMap((d) => (d.produkter || []).map((p) => p.t)));
+    const np = ((D.noos && D.noos.produkter) || []).filter((p) => !inDrop.has(p.t) && (!f || p.t.toLowerCase().includes(f) || checked.has(p.t)));
+    if (np.length) { kids.push(h("div", { class: "dg", text: "NOOS" })); for (const p of np) kids.push(h("label", null, h("input", { type: "checkbox", value: p.t, checked: checked.has(p.t) }), p.t)); }
     $("aktList").replaceChildren(...(kids.length ? kids : [h("p", { class: "hint", text: "Ingen produkt matchar." })]));
   }
   function openAkt(ref, from) {
