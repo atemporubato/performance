@@ -86,6 +86,17 @@ function noosAction(c) {
 }
 const noosText = (x) => num(Math.max(0, x.nu)) + (x.nu === 1 ? " såld" : " sålda") + " på 8 veckor, " + (x.src === "fjol" ? num(x.ref) + " samma veckor i fjol" : x.src === "snitt" ? "eget snitt " + num(x.ref) : "ingen historik att jämföra med");
 
+/* Plaggfamilj: högst två ur samma familj lyfts fram åt gången (måndagsmailet och NOOS-rutans lista), så att inte alla
+   färger och varianter av samma sort fyller listan. Familjen är stilnamnet före " in ", med några sorter hopslagna. */
+const FAMILJ = [[/cashmere|cashman/i, "Cashmere"], [/^standard\b/i, "Standard"], [/chino/i, "Chino"], [/denim/i, "Denim"], [/belt/i, "Bälte"]];
+const familj = (t) => { const i = String(t).search(/ in /i), s = (i < 0 ? String(t) : String(t).slice(0, i)).replace(/["”“]/g, "").trim(); const f = FAMILJ.find(([re]) => re.test(s)); return f ? f[1] : s; };
+// de första max plaggen ur en sorterad lista, högst per (2) ur varje familj; antal delas mellan anrop via samma Map
+function urval(list, max, antal = new Map(), per = 2) {
+  const out = [];
+  for (const c of list) { if (out.length >= max) break; const f = familj(c.p.t), k = antal.get(f) || 0; if (k >= per) continue; antal.set(f, k + 1); out.push(c); }
+  return out;
+}
+
 function sizes(p, storlekar) {
   const st = Array.isArray(p.st) ? p.st : null; if (!st || st.length < 2) return null;
   const cat = (storlekar || {})[p.typ] || {};
@@ -146,4 +157,4 @@ function effText(e) {
   return "Före " + group(e.rb, 1) + " per dag, efter " + group(e.ra, 1) + " per dag i " + e.na + " dagar" + (e.na < 14 ? " hittills" : "") + ": " + (ex > 0 ? "+" + ex : ex < 0 ? group(ex, 0) : "ingen skillnad") + (ex ? (Math.abs(ex) === 1 ? " enhet" : " enheter") : "") + " mot takten före.";
 }
 
-module.exports = { n, pos, group, pct, num, dnum, dshort, dlong, STEG, GIFT_MIN, TOP, BOT, segment, isActive, goal, stats, candidates, action, noosStats, noosList, noosCandidates, noosAction, noosText, sizes, sizeFlag, events, effect, effText };
+module.exports = { n, pos, group, pct, num, dnum, dshort, dlong, STEG, GIFT_MIN, TOP, BOT, segment, isActive, goal, stats, candidates, action, noosStats, noosList, noosCandidates, noosAction, noosText, familj, urval, sizes, sizeFlag, events, effect, effText };

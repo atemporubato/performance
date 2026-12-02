@@ -80,6 +80,7 @@ async function sellthrough(doc, q, gql, D) {
         p = { t: n.title, typ: n.productType || "", klass: n.tags.some((x) => /^noos$/i.test(x)) ? "NOOS" : "Nyhet", u30: null, u60: null, u90: null, utd: 0, netto: 0, ord: 0, ret: 0, u14: 0 };
         (dr.produkter ||= []).push(p); byT.set(norm(n.title), p);
       }
+      if (n.tags.some((x) => /^noos$/i.test(x))) p.klass = "NOOS"; // taggen NOOS gäller även plagg som lagts in som nyhet tidigare
       p.lager = n.totalInventory; p.status = n.status;
       const c = n.variants.nodes[0] && n.variants.nodes[0].inventoryItem.unitCost; if (c) p.kost = num(c.amount);
       // lager per storlek; sålt per storlek fylls i nedan

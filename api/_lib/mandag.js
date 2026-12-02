@@ -43,7 +43,8 @@ function build(D, akt, prev, idag) {
   const g = A.goal(D), mal = Math.round(g * 100), w = isoWeek(idag);
   const live = (D.drops || []).filter((d) => d.dagar >= 7 && d.dagar < 90);
   const cand = live.flatMap((d) => A.candidates(d, g)).sort((a, b) => b.behind - a.behind);
-  const top = cand.slice(0, 12), antal = cand.length;
+  // högst två ur samma plaggfamilj i mailet, räknat över både droppar och NOOS
+  const fam = new Map(), top = A.urval(cand, 12, fam), antal = cand.length;
 
   // par av överdel och underdel bland dem som ligger längst från målet, föreslås i Instagram-raden
   const fits = (c, types) => types.includes(c.p.typ) && !/\bsuit\b/i.test(c.p.t);
@@ -78,7 +79,7 @@ function build(D, akt, prev, idag) {
   if (fler) { rows.push(`<tr><td style="padding:10px 0 0;font:13px/1.5 ${F};color:${C.muted}">${fler}</td></tr>`); E.push(`<p>${fler}</p>`); }
 
   // NOOS sist: mäts mot sin egen historik i stället för målet dag 90
-  const noos = A.noosCandidates(D), ntop = noos.slice(0, 6);
+  const noos = A.noosCandidates(D), ntop = A.urval(noos, 6, fam);
   if (ntop.length) {
     rubrik("NOOS", "mäts mot samma 8 veckor i fjol, inte mot målet dag 90");
     for (const c of ntop) { const last = senast(c, null);
@@ -89,7 +90,7 @@ function build(D, akt, prev, idag) {
 
   const subject = "Aktiveringar vecka " + w.vecka + ": " + (antal ? antal + (antal === 1 ? " produkt" : " produkter") + " att aktivera" : "inget under målet");
   const lead = !antal ? "Inget plagg i de aktuella dropparna ligger under målet i nuvarande takt."
-    : `${antal} ${antal === 1 ? "produkt ligger" : "produkter ligger"} under målet ${mal}&nbsp;% i nuvarande takt.` + (antal > top.length ? ` Här är de ${top.length} som ligger längst ifrån, per kategori.` : "");
+    : `${antal} ${antal === 1 ? "produkt ligger" : "produkter ligger"} under målet ${mal}&nbsp;% i nuvarande takt.` + (antal > top.length ? ` Här är de ${top.length} som ligger längst ifrån, per kategori och högst två av samma sort.` : "");
   const fot = `Förslag, inget skickas eller ändras automatiskt. Siffror från ${esc(A.dlong(D.uppdaterad || idag))}.`;
   const html = `<!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light only"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.paper}">
