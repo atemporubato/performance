@@ -57,6 +57,6 @@ Veckans ekonomirapport som PDF, bakom knappen Veckopuls uppe till höger.
 | CRON_SECRET | Ett nytt, långt slumpat värde |
 | FORTNOX_CLIENT_ID, FORTNOX_CLIENT_SECRET | Fortnox Developer Portal → integrationen Rubato Performance |
 | FORTNOX_TENANT_ID | Visas efter godkännandet på /api/fortnox |
-| RESEND_API_KEY | resend.com → API Keys, efter att domänen atemporubato.com är verifierad där |
-| MAIL_FRAN | Avsändare, t.ex. `Rubato Performance <performance@atemporubato.com>` |
+| MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET | Microsoft Graph för måndagsmailet, samma appregistrering och värden som i PLM (rätten Mail.Send) |
+| MAIL_FROM | Brevlådan måndagsmailet skickas från, samma som i PLM |
 | MAIL_TILL | Valfri. Byter mottagare av måndagsmailet (adresser med komma emellan). Utan den går mailet bara till Jakob |

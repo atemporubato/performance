@@ -34,7 +34,7 @@ module.exports = async (req, res) => {
       res.status(200).json({ skickat: true, mottagare: cfg.till.length }); return;
     }
     if (req.method === "POST" && String((req.query || {}).test || "") === "1") {
-      if (!process.env.RESEND_API_KEY || !process.env.MAIL_FRAN) { res.status(400).json({ error: "Utskick är inte påslaget. Lägg in RESEND_API_KEY och MAIL_FRAN i Vercel." }); return; }
+      if (cfg.saknas.length) { res.status(400).json({ error: "Utskick är inte påslaget. Saknar " + cfg.saknas.join(", ") + " i Vercel (samma värden som i PLM)." }); return; }
       await M.send([u.email], "[Test] " + mail.subject, mail.html);
       res.status(200).json({ ok: true, till: u.email }); return;
     }

@@ -100,18 +100,25 @@ ${rows.join("\n")}
   return { subject, html, enkel, antal, forslag: top.map((c) => ({ t: c.p.t, label: A.action(c, g).label })) };
 }
 
-// Utskick via Resend, måndagar 09.00 (api/mandag.js). RESEND_API_KEY och MAIL_FRAN (t.ex. "Rubato Performance <performance@atemporubato.com>")
-// läggs in i Vercel. Mailet går bara till Jakob; MAIL_TILL (adresser med komma emellan) byter mottagare utan kodändring.
-const TILL = "jakob@atemporubato.com";
+// Utskick via Microsoft Graph, samma upplägg som PLM: appregistreringen i Azure med rätten Mail.Send och fyra värden i Vercel,
+// MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET och MAIL_FROM (brevlådan mailet skickas från). Måndagar 09.00 (api/mandag.js).
+// Mailet går bara till Jakob; MAIL_TILL (adresser med komma emellan) byter mottagare utan kodändring.
+const TILL = "jakob@atemporubato.com", MS = ["MS_TENANT_ID", "MS_CLIENT_ID", "MS_CLIENT_SECRET", "MAIL_FROM"];
 const config = () => {
   const till = String(process.env.MAIL_TILL || TILL).split(/[,;\s]+/).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
-  const saknas = ["RESEND_API_KEY", "MAIL_FRAN"].filter((k) => !process.env[k]);
+  const saknas = MS.filter((k) => !process.env[k]);
   return { till, saknas, aktivt: !saknas.length && till.length > 0 };
 };
 async function send(to, subject, html) {
-  const res = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: process.env.MAIL_FRAN, to, subject, html }) });
-  const text = await res.text();
-  if (!res.ok) throw new Error("Resend " + res.status + ": " + text.slice(0, 200));
+  const body = new URLSearchParams({ client_id: process.env.MS_CLIENT_ID, client_secret: process.env.MS_CLIENT_SECRET, scope: "https://graph.microsoft.com/.default", grant_type: "client_credentials" });
+  const tr = await fetch("https://login.microsoftonline.com/" + encodeURIComponent(process.env.MS_TENANT_ID) + "/oauth2/v2.0/token", { method: "POST", body });
+  const tj = await tr.json().catch(() => ({}));
+  if (!tj.access_token) throw new Error("Microsoft-inloggningen misslyckades: " + String(tj.error_description || tj.error || tr.status).slice(0, 200));
+  const res = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(process.env.MAIL_FROM) + "/sendMail", {
+    method: "POST", headers: { Authorization: "Bearer " + tj.access_token, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: { subject, body: { contentType: "HTML", content: html }, toRecipients: to.map((address) => ({ emailAddress: { address } })) }, saveToSentItems: false }),
+  });
+  if (!res.ok) throw new Error("Graph " + res.status + ": " + (await res.text()).slice(0, 300));
   return true;
 }
 
