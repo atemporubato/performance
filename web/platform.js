@@ -87,7 +87,7 @@ window.claude = { use: async (name) => (name === "db" ? db : name === "user" ? u
 
 // Admin kan förhandsvisa måndagsmailet och skicka ett test till sig själv. Det riktiga utskicket görs av servern på måndagar.
 function mailPreview() {
-  const btn = $("perfMail"), view = $("perfMailView"), info = $("perfMailInfo"), test = $("perfMailTest");
+  const btn = $("perfMail"), view = $("perfMailView"), info = $("perfMailInfo"), test = $("perfMailTest"), now = $("perfMailNow");
   if (!btn || !view) return;
   const call = async (method, q) => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -105,6 +105,7 @@ function mailPreview() {
       $("perfMailFrame").srcdoc = m.html;
       info.textContent = "Ämne: " + m.subject + ". " + (m.aktivt ? "Skickas måndagar 09.00 till " + (m.till || []).join(", ") + "." : "Utskicket är inte påslaget än, saknar " + m.saknas.join(", ") + ". Ska gå måndagar 09.00 till " + (m.till || []).join(", ") + ".") + (m.info ? " " + m.info : "");
       test.disabled = m.saknas.length > 0;
+      if (now) { now.disabled = !m.aktivt; now.dataset.till = (m.till || []).join(", "); now.dataset.arm = ""; now.textContent = "Skicka nu till " + now.dataset.till; }
     } catch (e) { info.textContent = "Kunde inte hämta mailet. " + e.message; }
   });
   test.addEventListener("click", async () => {
@@ -112,6 +113,14 @@ function mailPreview() {
     try { const r = await call("POST", "?test=1"); info.textContent = "Testmail skickat till " + r.till + "."; }
     catch (e) { info.textContent = "Kunde inte skicka. " + e.message; }
     test.disabled = false;
+  });
+  // skicka till mottagaren direkt, utöver måndagens utskick: två klick så att det inte går iväg av misstag
+  if (now) now.addEventListener("click", async () => {
+    if (now.dataset.arm !== "1") { now.dataset.arm = "1"; now.textContent = "Skicka till " + now.dataset.till + "? Klicka igen"; return; }
+    now.disabled = true; now.dataset.arm = "";
+    try { const r = await call("POST", "?skicka=1"); info.textContent = "Mailet skickat till " + r.till + "."; }
+    catch (e) { info.textContent = "Kunde inte skicka. " + e.message; }
+    now.textContent = "Skicka nu till " + now.dataset.till; now.disabled = false;
   });
   $("perfMailClose").addEventListener("click", close);
   view.addEventListener("click", (e) => { if (e.target === view) close(); });

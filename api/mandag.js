@@ -2,6 +2,7 @@
    GET  /api/mandag           – cron (Authorization: Bearer CRON_SECRET): skickar veckans mail måndagar 09.00 svensk tid, en gång per vecka
    GET  /api/mandag           – admin (Authorization: Bearer <Supabase-token>): förhandsvisning (JSON med ämne och HTML) av mailet som det ser ut i dag
    POST /api/mandag?test=1    – admin: skickar mailet till den inloggade adminens egen adress
+   POST /api/mandag?skicka=1  – admin: skickar mailet till mottagaren nu, utöver måndagens utskick
    Cron går 07.00 och 08.00 UTC på måndagar; bara den som infaller 09 svensk tid skickar (sommar- och vintertid). */
 const { sb, who } = require("./_lib/supa");
 const M = require("./_lib/mandag");
@@ -32,6 +33,12 @@ module.exports = async (req, res) => {
       await sb("performance", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ collection: COLL, id: "mandagsmail", data: { vecka, datum: idag, skickad: vecka, forslag: mail.forslag } }) });
       console.log("måndagsmail skickat till " + cfg.till.length);
       res.status(200).json({ skickat: true, mottagare: cfg.till.length }); return;
+    }
+    if (req.method === "POST" && String((req.query || {}).skicka || "") === "1") {
+      if (!cfg.aktivt) { res.status(400).json({ error: "Utskick är inte påslaget. Saknar " + cfg.saknas.join(", ") + " i Vercel." }); return; }
+      await M.send(cfg.till, mail.subject, mail.html);
+      console.log("måndagsmail skickat för hand till " + cfg.till.length);
+      res.status(200).json({ ok: true, till: cfg.till.join(", ") }); return;
     }
     if (req.method === "POST" && String((req.query || {}).test || "") === "1") {
       if (cfg.saknas.length) { res.status(400).json({ error: "Utskick är inte påslaget. Saknar " + cfg.saknas.join(", ") + " i Vercel (samma värden som i PLM)." }); return; }
