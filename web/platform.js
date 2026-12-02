@@ -103,7 +103,7 @@ function mailPreview() {
     try {
       const m = await call("GET");
       $("perfMailFrame").srcdoc = m.html;
-      info.textContent = "Ämne: " + m.subject + ". " + (m.aktivt ? "Skickas måndagar till " + m.mottagare + " mottagare." : "Utskicket är inte påslaget än, saknar " + (m.saknas.join(", ") || "adresser i MAIL_TILL") + ".") + (m.info ? " " + m.info : "");
+      info.textContent = "Ämne: " + m.subject + ". " + (m.aktivt ? "Skickas måndagar 09.00 till " + (m.till || []).join(", ") + "." : "Utskicket är inte påslaget än, saknar " + m.saknas.join(", ") + ". Ska gå måndagar 09.00 till " + (m.till || []).join(", ") + ".") + (m.info ? " " + m.info : "");
       test.disabled = m.saknas.includes("RESEND_API_KEY") || m.saknas.includes("MAIL_FRAN");
     } catch (e) { info.textContent = "Kunde inte hämta mailet. " + e.message; }
   });

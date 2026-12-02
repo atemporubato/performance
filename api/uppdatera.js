@@ -9,7 +9,6 @@
 
 const R = require("./_lib/refresh");
 const FX = require("./_lib/fortnox");
-const M = require("./_lib/mandag");
 const COLL = "budget2027";
 const { env, sb, isAdmin } = require("./_lib/supa");
 const { gql, shopifyql, windsor } = require("./_lib/kallor");
@@ -57,24 +56,6 @@ module.exports = async (req, res) => {
         out.uppdaterat.push("bokforing");
       } catch (e) { out.fel.push("bokforing: " + e.message); }
     } else out.fel.push("bokforing: Fortnox är inte kopplat än (FORTNOX_CLIENT_ID, FORTNOX_CLIENT_SECRET, FORTNOX_TENANT_ID)");
-    // Måndagar: mailet med veckans aktiveringar, efter att siffrorna är hämtade. Skickas en gång per vecka.
-    if (docs.sellthrough && new Date(D + "T12:00:00Z").getUTCDay() === 1) {
-      try {
-        const prev = docs.mandagsmail || {}, vecka = M.weekKey(D), cfg = M.config();
-        let akt = [];
-        try { akt = await sb("aktivering?select=produkt,typ,datum,kommentar,antal,skapad_namn&order=datum"); } catch (e) { out.fel.push("måndagsmail: tabellen aktivering går inte att läsa"); }
-        // förra måndagens förslag följs upp i mailet; körs uppdateringen om samma måndag används samma lista igen
-        const roll = prev.vecka !== vecka, skicka = cfg.aktivt && prev.skickad !== vecka;
-        const fg = roll ? { forslag: prev.forslag, datum: prev.datum } : { forslag: prev.forra, datum: prev.forraDatum };
-        if (roll || skicka) {
-          const mail = M.build(docs.sellthrough, akt, fg, D);
-          const doc = { vecka, datum: D, forslag: mail.forslag, forra: fg.forslag || null, forraDatum: fg.datum || null, skickad: prev.skickad || null };
-          if (skicka) { await M.send(cfg.till, mail.subject, mail.html); doc.skickad = vecka; out.uppdaterat.push("måndagsmail till " + cfg.till.length); }
-          await sb("performance", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ collection: COLL, id: "mandagsmail", data: doc }) });
-        }
-        if (!cfg.aktivt) out.fel.push("måndagsmail: inte skickat, saknar " + (cfg.saknas.join(", ") || "giltiga adresser i MAIL_TILL"));
-      } catch (e) { out.fel.push("måndagsmail: " + e.message); }
-    }
     console.log(JSON.stringify(out));
     res.status(out.fel.length && !out.uppdaterat.length ? 500 : 200).json(out);
   } catch (e) {
