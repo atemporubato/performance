@@ -38,6 +38,13 @@ Allt ligger i PLM:s Supabase-projekt men i en egen tabell, så PLM påverkas int
 - Sajten ändrar aldrig något i Shopify, Meta, Instagram eller Klaviyo. Den läser.
 - Förra årets motsvarande drop: taggen med året minus ett (AW26DROP2 → AW25DROP2). Finns den inte jämförs med droppens största produkttyp utom NOOS, från samma datum förra året. Räknas en gång per drop och sparas i `drops[].ly`.
 
+## Utfall mot budget och diagrammen
+
+- Överst under Resultat: vald månad och hittills i år, utfall mot budget med avvikelse (`viewMotBudget`). Nettoförsäljningen e-com kommer från Shopify (`utfall`), resten från Fortnox (`bokforing`). En löpande månad jämförs mot budgeten för de dagar som gått.
+- Fortnox-kontona läggs på budgetens rubriker i `BOKMAP` (BAS-intervall, första träffen gäller): Global-E, Gimp och betalavgifter är Frakt & avgifter, 5900–5999 Marketing, 7000–7699 och konsultarvoden 6550–6559 Löner/Konsulter, 4000–4999 KSV, resten Omkostnader och Mariahissen. Ändras kontoplanen ändras `BOKMAP`.
+- En månad räknas som bokförd när lönerna är bokförda (personalkostnader minst 50 tkr).
+- Diagram: försäljning e-com och resultat per månad (`barChart`), utgående kassa mot kreditgränsen under Inköp & likviditet (`kassaChart`). Hovring visar månadens siffror.
+
 ## Veckopulsen
 
 Veckans ekonomirapport som PDF, bakom knappen Veckopuls uppe till höger.

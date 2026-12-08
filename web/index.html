@@ -375,6 +375,39 @@ footer.foot { font-size: 14px; color: var(--muted); max-width: 90ch; border-top:
   table.grid th, table.grid td { padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: no-preference) { .tabs button, .seg button { transition: color .15s; } }
+/* utfall mot budget och diagrammen */
+.ubbar { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+.ubpick { display: inline-flex; align-items: center; gap: 10px; }
+.ubpick .label { font-weight: 700; }
+.ubpick select { font: inherit; font-size: 15px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); padding: 5px 8px; }
+table.grid.ub { min-width: 860px; }
+table.grid.ub th.lbl { width: 330px; }
+table.grid.ub thead tr.grp th { border-bottom: 1px solid var(--line-strong); padding-bottom: 4px; text-align: center; }
+table.grid.ub .ytd { border-left: 1px solid var(--line-strong); }
+table.grid.ub td.ub-b { color: var(--muted); }
+table.grid.ub td.ub-d small { display: block; font-size: 12px; color: inherit; opacity: .8; line-height: 1.1; }
+table.grid.ub td.ub-d.ok { color: var(--ok); } table.grid.ub td.ub-d.neg { color: var(--late); }
+table.grid.ub tr.result td.ub-d.ok, table.grid.ub tr.result td.ub-d.neg, table.grid.ub tr.result td.ub-b { color: var(--on-ink); }
+table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; } table.grid.ub tr.result td.ub-d.neg::before { content: "▼ "; font-size: 10px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px 36px; margin-top: 8px; }
+.curve.chart { position: relative; max-width: none; display: grid; gap: 6px; }
+#ch-kassa { max-width: 900px; }
+.curve .cv-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; color: var(--ink); }
+.curve .cv-head .label { font-weight: 700; }
+.curve .cv-key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.curve .cv-key .sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-left: 8px; }
+.curve .cv-key .sw.utf { background: var(--ink); } .curve .cv-key .sw.bud { background: var(--tint-strong); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.curve .cv-bud { fill: var(--tint-strong); stroke: var(--line-strong); stroke-width: 1; }
+.curve .cv-utf { fill: var(--ink); }
+.curve .cv-utf.pagar { fill: var(--muted); }
+.curve .cv-zero { stroke: var(--ink); stroke-width: 1; }
+.curve .cv-hit { fill: transparent; cursor: default; }
+.curve .cv-hit.on { fill: var(--ink); fill-opacity: .05; }
+.curve .cv-dot.low { fill: var(--late); stroke: var(--surface); stroke-width: 2; }
+.curve .cv-low { font-family: var(--f-ui); font-size: 13px; fill: var(--late); }
+.curve .cv-tip { position: absolute; z-index: 3; pointer-events: none; background: var(--surface); border: 1px solid var(--ink); padding: 6px 9px; font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.curve .cv-tip b { display: block; font-family: var(--f-label); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 2px; }
+.curve .cv-tip span { display: block; }
 /* Hosted-only: inloggning och utloggning (tools/build.mjs lägger in det här i sidans stilmall). */
 .perf-login { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--paper); padding-block: 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .perf-login[hidden] { display: none; }
@@ -835,6 +868,7 @@ header.top { position: relative; }
       { k: "resultat", t: "result", label: "Resultat", sub: "Intäkter minus kostnader, före skatt", v: M.resultat },
     ];
     return [
+      viewMotBudget(M),
       block("Kvartalssammanfattning 2027", "Samma rubriker som i månadsbudgeten, summerade per kvartal.", h("div", { class: "scroller", id: "s-kvartal", tabIndex: 0, role: "region", "aria-label": "Kvartalssammanfattning" }, qt)),
       yearPanel(M),
       block("Resultatbudget 2027 per månad", "Intäkter överst, kostnader under och resultatet sist. Kostnader visas som positiva tal. KSV är inköpsordrarna i den månad de faktureras. Kassan finns under Inköp & likviditet.", table("res", rows, { label: "Resultatbudget 2027 per månad", corner: "Budget 2027" })),
@@ -872,6 +906,188 @@ header.top { position: relative; }
       return block("Utfall " + y + " enligt bokföringen", "Från Fortnox, bokfört till och med " + MONL[last - 1] + " " + y + ". Månader som inte är bokförda än står tomma, och en månad som inte är avstämd kan ändras. Kostnader visas som positiva tal. Kvartal och helår summerar de bokförda månaderna. Hämtat " + (dlong(B.uppdaterad) || "–") + ".",
         table("bok-" + y, rows, { label: "Utfall " + y + " enligt bokföringen", corner: "Fortnox " + y }));
     });
+  }
+
+  /* ---------- utfall mot budget ---------- */
+  // Fortnox-konton till budgetens rubriker, i BAS-kontoplanen. Första intervallet som träffar gäller,
+  // så de smala intervallen (Global-E, betalavgifter, konsulter) står före de breda.
+  const BOKMAP = [
+    ["frakt", [[4018, 4029], [4030, 4039], [6040, 6069]]], // Global-E (avgift, frakt, DDP, returer), Gimp, kort-, Stripe- och Klarna-avgifter
+    ["loner", [[6550, 6559], [7000, 7699]]],               // konsultarvoden och personalkostnader
+    ["mark", [[5900, 5999]]],                              // reklam, PR och foto
+    ["ksv", [[4000, 4999]]],                               // varuinköp, infrakt, tull, prover, lagerförändring
+    ["int", [[3000, 3959], [3970, 3999]]],                 // nettoomsättning och övriga intäkter
+    ["omk", [[3960, 3969], [5000, 6999], [7700, 8799]]],   // allt annat: lokal, resor, system, redovisning, valuta, avskrivningar, ränta
+  ];
+  const bokGrupp = (konto) => { for (const [g, iv] of BOKMAP) if (iv.some(([a, b]) => konto >= a && konto <= b)) return g; return null; };
+  // en månad räknas som bokförd när lönerna är bokförda (personalkostnader minst 50 tkr): de bokförs en gång i månaden
+  function bokAr(y) {
+    const B = S.bokforing;
+    if (!B || !B.konton) return null;
+    const g = { int: ZERO.slice(), ksv: ZERO.slice(), frakt: ZERO.slice(), mark: ZERO.slice(), omk: ZERO.slice(), loner: ZERO.slice() }, pers = ZERO.slice();
+    for (const [k, p] of Object.entries(B.konton)) {
+      const gr = bokGrupp(+k); if (!gr) continue;
+      for (const [per, v] of Object.entries(p)) {
+        if (per.slice(0, 4) !== String(y)) continue;
+        const i = +per.slice(4, 6) - 1; if (i < 0 || i > 11) continue;
+        g[gr][i] += gr === "int" ? -n(v) : n(v);
+        if (+k >= 7000 && +k <= 7699) pers[i] += n(v);
+      }
+    }
+    let last = -1; ALL.forEach((i) => { if (pers[i] >= 50000) last = i; });
+    const cut = (a) => a.map((v, i) => (i <= last ? v : null));
+    const o = Object.fromEntries(Object.entries(g).map(([k, a]) => [k, cut(a)]));
+    o.gm1 = cut(sub(g.int, g.ksv));
+    o.resultat = cut(sub(g.int, g.ksv, g.frakt, g.mark, g.omk, g.loner));
+    o.last = last;
+    return o;
+  }
+  // Shopifys nettoförsäljning e-com för budgetåret, och hur långt in i den löpande månaden siffran gäller
+  function shopAr(y) {
+    const U = S.utfall;
+    if (!U || !U.man || n(U.ar) !== y || !Array.isArray(U.man.netto)) return null;
+    const v = ALL.map((i) => (U.man.netto[i] == null ? null : n(U.man.netto[i])));
+    const d = String(U.uppdaterad || ""), cur = d.slice(0, 4) === String(y) ? +d.slice(5, 7) - 1 : 11;
+    const dim = new Date(Date.UTC(y, cur + 1, 0)).getUTCDate(), day = d.slice(0, 4) === String(y) ? +d.slice(8, 10) : dim;
+    return { v, cur, andel: Math.min(1, day / dim), dag: day, dim };
+  }
+
+  function viewMotBudget(M) {
+    const Y = 2027;
+    const bok = bokAr(Y), shop = shopAr(Y);
+    const lastBok = bok ? bok.last : -1, shopCur = shop ? shop.cur : -1;
+    const maxM = Math.max(lastBok, shopCur);
+    let sel = UI.ubM == null ? Math.max(0, lastBok >= 0 ? lastBok : shopCur) : UI.ubM;
+    sel = Math.min(11, Math.max(0, sel));
+    const ytd = ALL.filter((i) => i <= sel);
+    const pagar = shop && sel === shop.cur && shop.andel < 1;     // vald månad är inte slut än
+    const marketing = add(M.meta, M.kampanj), omkAll = add(M.omk, M.maria);
+    const rows = [
+      { k: "ecom", label: "Nettoförsäljning e-com", sub: "Shopify, varje morgon", u: shop ? shop.v : null, b: M.ecom, rev: true, shop: true },
+      { t: "head", label: "Enligt bokföringen" },
+      { k: "int", label: "Intäkter", sub: "Fortnox 3000–3999", u: bok && bok.int, b: M.netto, rev: true, cls: "sub" },
+      { k: "ksv", label: "KSV", sub: "4000–4999 utom Global-E och Gimp", u: bok && bok.ksv, b: M.ksv },
+      { k: "gm1", label: "GM1", sub: "Intäkter minus KSV", u: bok && bok.gm1, b: M.gm1, rev: true, cls: "sub" },
+      { k: "frakt", label: "Frakt & avgifter", sub: "Global-E, Gimp och betalavgifter", u: bok && bok.frakt, b: M.frakt },
+      { k: "mark", label: "Marketing", sub: "5900–5999", u: bok && bok.mark, b: marketing },
+      { k: "omk", label: "Omkostnader och Mariahissen", sub: "Övriga 5000–6999, valuta, avskrivningar och ränta", u: bok && bok.omk, b: omkAll },
+      { k: "loner", label: "Löner/Konsulter", sub: "7000–7699 och konsultarvoden 6550–6559", u: bok && bok.loner, b: M.loner },
+      { k: "res", label: "Resultat", sub: "Före bokslutsdispositioner och skatt", u: bok && bok.resultat, b: M.resultat, rev: true, cls: "result" },
+    ];
+    // utfall och budget för en rad över ett antal månader: bara månader med utfall räknas, och en löpande
+    // månad jämförs mot budgeten för de dagar som gått
+    const pair = (r, idx) => {
+      if (!r.u) return { u: null, b: idx.reduce((s, i) => s + n(r.b[i]), 0) };
+      const has = idx.filter((i) => r.u[i] != null);
+      if (!has.length) return { u: null, b: idx.reduce((s, i) => s + n(r.b[i]), 0) };
+      const b = has.reduce((s, i) => s + n(r.b[i]) * (r.shop && pagar && i === sel ? shop.andel : 1), 0);
+      return { u: has.reduce((s, i) => s + n(r.u[i]), 0), b, del: has.length < idx.length };
+    };
+    const diffTd = (r, x) => {
+      if (x.u == null) return h("td", { class: "ub-d", text: "–" });
+      const d = x.u - x.b, bra = r.rev ? d >= 0 : d <= 0, pct = x.b ? d / Math.abs(x.b) : null;
+      return h("td", { class: "ub-d " + (Math.abs(d) < 500 ? "" : bra ? "ok" : "neg") },
+        (d > 0.5 ? "+" : "") + fmt(d, "tkr"), pct != null && Math.abs(d) >= 500 ? h("small", { text: (pct > 0 ? "+" : "") + group(pct * 100, 0) + NB + "%" }) : null);
+    };
+    const t = h("table", { class: "grid ub" });
+    t.append(h("thead", null,
+      h("tr", { class: "grp" }, h("th", { class: "lbl", scope: "col", rowSpan: 2, text: "Tkr" }), h("th", { scope: "colgroup", colSpan: 3, text: MONL[sel][0].toUpperCase() + MONL[sel].slice(1) + (pagar ? " hittills" : "") }), h("th", { scope: "colgroup", colSpan: 3, class: "ytd", text: "Hittills i år" })),
+      h("tr", null, ...["Utfall", "Budget", "Avvikelse"].map((x) => h("th", { scope: "col", text: x })), ...["Utfall", "Budget", "Avvikelse"].map((x, i) => h("th", { scope: "col", class: i ? null : "ytd", text: x })))));
+    const tb = h("tbody");
+    for (const r of rows) {
+      if (r.t === "head") { tb.append(h("tr", { class: "head" }, h("th", { class: "lbl", scope: "rowgroup", text: r.label }), h("td", { colSpan: 6 }))); continue; }
+      const m = pair(r, [sel]), y = pair(r, ytd);
+      tb.append(h("tr", { class: r.cls || null }, h("th", { class: "lbl", scope: "row" }, r.label, r.sub ? h("small", { text: r.sub + (r.shop && pagar ? ". Budgeten för " + shop.dag + " av " + shop.dim + " dagar" : "") }) : null),
+        h("td", { text: fmt(m.u, "tkr") }), h("td", { class: "ub-b", text: fmt(m.b, "tkr") }), diffTd(r, m),
+        h("td", { class: "ytd", text: fmt(y.u, "tkr") }), h("td", { class: "ub-b", text: fmt(y.b, "tkr") }), diffTd(r, y)));
+    }
+    t.append(tb);
+    const pick = h("label", { class: "ubpick" }, h("span", { class: "label", text: "Månad" }),
+      h("select", { "data-ub": "1", id: "ub-man", "aria-label": "Månad att jämföra" }, ALL.map((i) => h("option", { value: String(i), selected: i === sel, text: MONL[i][0].toUpperCase() + MONL[i].slice(1) + (i <= lastBok ? "" : i <= maxM ? " · bara Shopify" : " · inte bokförd") }))));
+    const lede = (lastBok >= 0 ? "Bokföringen i Fortnox är klar till och med " + MONL[lastBok] + " " + Y + ". " : "Raderna från bokföringen fylls i när januari " + Y + " är bokförd i Fortnox. ")
+      + "Nettoförsäljningen e-com kommer från Shopify varje morgon. Avvikelse är utfall minus budget: grönt är bättre än budget, rött sämre. Kostnader visas som positiva tal."
+      + " Hittills i år räknar bara månader som har utfall.";
+    return block("Utfall mot budget " + Y, lede, h("div", { class: "ubbar" }, pick), h("div", { class: "scroller", id: "s-ub", tabIndex: 0, role: "region", "aria-label": "Utfall mot budget" }, t),
+      h("div", { class: "charts" },
+        barChart({ id: "ch-salj", titel: "Nettoförsäljning e-com per månad", budget: M.ecom, utfall: shop ? shop.v : null, pagar: shop && shop.andel < 1 ? shop.cur : null, not: "Utfall från Shopify." + (shop && shop.andel < 1 ? " Den löpande månaden är ljusare." : "") }),
+        barChart({ id: "ch-res", titel: "Resultat per månad", budget: M.resultat, utfall: bok ? bok.resultat : null, not: "Utfall från Fortnox, bokförda månader." })));
+  }
+
+  /* ---------- diagram ---------- */
+  // jämna steg för en axel: 1, 2 eller 5 gånger en tiopotens
+  function ticks(lo, hi, want) {
+    const span = hi - lo || 1, raw = span / (want || 4), p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 5, 10].map((f) => f * p).find((s) => s >= raw);
+    const out = [], top = Math.ceil(hi / step - 1e-9) * step; for (let v = Math.floor(lo / step + 1e-9) * step; v <= top + step * 1e-9; v += step) out.push(Math.round(v));
+    return out;
+  }
+  const axTkr = (v) => (Math.abs(v) >= 1e6 ? group(v / 1e6, Math.abs(v) % 1e6 ? 1 : 0) + NB + "Mkr" : group(v / 1000, 0));
+  // staplar per månad: budget som ljus stapel bakom, utfallet som smalare mörk stapel framför
+  function barChart(o) {
+    const W = 640, H = 220, L = 52, Rr = 12, Tp = 14, B = 26;
+    const u = o.utfall ? ALL.map((i) => (o.utfall[i] == null ? null : n(o.utfall[i]))) : ALL.map(() => null);
+    const vals = [...o.budget.map(n), ...u.filter((v) => v != null), 0];
+    const tk = ticks(Math.min(...vals), Math.max(...vals), 4), lo = tk[0], hi = tk[tk.length - 1];
+    const y = (v) => Tp + (H - Tp - B) * (hi - v) / (hi - lo || 1);
+    const slot = (W - L - Rr) / 12, x = (i) => L + slot * i;
+    const kids = [];
+    for (const v of tk) kids.push(sv("line", { class: v === 0 ? "cv-zero" : "cv-grid", x1: L, x2: W - Rr, y1: y(v), y2: y(v) }), sv("text", { class: "cv-txt", x: L - 6, y: y(v) + 3, "text-anchor": "end" }, axTkr(v)));
+    const bar = (i, v, inset, cls) => { const y0 = y(0), y1 = y(v), top = Math.min(y0, y1), hgt = Math.max(1, Math.abs(y1 - y0)); return sv("rect", { class: cls, x: (x(i) + inset).toFixed(1), y: top.toFixed(1), width: (slot - 2 * inset).toFixed(1), height: hgt.toFixed(1), rx: 2 }); };
+    ALL.forEach((i) => {
+      kids.push(bar(i, n(o.budget[i]), 4, "cv-bud"));
+      if (u[i] != null) kids.push(bar(i, u[i], slot * 0.3, i === o.pagar ? "cv-utf pagar" : "cv-utf"));
+      kids.push(sv("text", { class: "cv-txt", x: (x(i) + slot / 2).toFixed(1), y: H - 8, "text-anchor": "middle" }, MON[i]));
+      const tip = MONL[i][0].toUpperCase() + MONL[i].slice(1) + (i === o.pagar ? " hittills" : "") + "|Utfall " + (u[i] == null ? "–" : tkr(u[i])) + "|Budget " + tkr(n(o.budget[i])) + (u[i] == null ? "" : "|Avvikelse " + (u[i] - n(o.budget[i]) > 0 ? "+" : "") + tkr(u[i] - n(o.budget[i])));
+      kids.push(sv("rect", { class: "cv-hit", x: x(i).toFixed(1), y: Tp, width: slot.toFixed(1), height: H - Tp - B, "data-tip": tip }));
+    });
+    const har = u.some((v) => v != null);
+    const label = o.titel + ": budget " + tkr(total(o.budget)) + " för året" + (har ? ", utfall " + tkr(total(u.map(n))) + " hittills" : ", inget utfall än") + ".";
+    return h("figure", { class: "curve chart", id: o.id },
+      h("figcaption", { class: "cv-head" }, h("span", { class: "label", text: o.titel }),
+        h("span", { class: "cv-key" }, h("i", { class: "sw utf", "aria-hidden": "true" }), "Utfall", h("i", { class: "sw bud", "aria-hidden": "true" }), "Budget")),
+      sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label }, ...kids),
+      h("div", { class: "cv-tip", hidden: true, "aria-hidden": "true" }),
+      h("figcaption", { text: (har ? "" : "Inget utfall för " + 2027 + " än. ") + o.not }));
+  }
+  // likviditet: utgående kassa per månad mot kreditgränsen
+  function kassaChart(M) {
+    const W = 640, H = 230, L = 52, Rr = 150, Tp = 16, B = 26;
+    const pts = [M.ing[0], ...M.utg], kred = -M.kredit;
+    const tk = ticks(Math.min(...pts, kred, 0), Math.max(...pts, 0), 5), lo = tk[0], hi = tk[tk.length - 1];
+    const y = (v) => Tp + (H - Tp - B) * (hi - v) / (hi - lo || 1), x = (i) => L + (W - L - Rr) * i / 12;
+    const kids = [];
+    for (const v of tk) kids.push(sv("line", { class: v === 0 ? "cv-zero" : "cv-grid", x1: L, x2: W - Rr, y1: y(v), y2: y(v) }), sv("text", { class: "cv-txt", x: L - 6, y: y(v) + 3, "text-anchor": "end" }, axTkr(v)));
+    ALL.forEach((i) => kids.push(sv("text", { class: "cv-txt", x: x(i + 1).toFixed(1), y: H - 8, "text-anchor": "middle" }, MON[i])));
+    kids.push(sv("text", { class: "cv-txt", x: x(0), y: H - 8, "text-anchor": "middle" }, "1/1"));
+    if (M.kredit) kids.push(sv("line", { class: "cv-goal", x1: L, x2: W - Rr, y1: y(kred), y2: y(kred) }));
+    kids.push(sv("path", { class: "cv-act", d: pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ") }));
+    const mi = pts.reduce((b, v, i) => (v < pts[b] ? i : b), 0);
+    pts.forEach((v, i) => kids.push(sv("circle", { class: i === mi ? "cv-dot low" : "cv-dot", cx: x(i).toFixed(1), cy: y(v).toFixed(1), r: i === mi ? 4 : 2.5 })));
+    pts.forEach((v, i) => kids.push(sv("rect", { class: "cv-hit", x: (x(i) - (W - L - Rr) / 24).toFixed(1), y: Tp, width: ((W - L - Rr) / 12).toFixed(1), height: H - Tp - B,
+      "data-tip": (i ? "Utgående kassa " + MONL[i - 1] : "Ingående kassa 1 januari") + "|" + tkr(v) + "|Kassa + kredit " + tkr(v + M.kredit) })));
+    const ends = [{ y: y(pts[12]), t: "December " + axTkr(pts[12]), c: "cv-end" }];
+    if (M.kredit) ends.push({ y: y(kred), t: "Kreditgräns " + axTkr(kred), c: "cv-txt" });
+    endLabels(kids, ends, W - Rr, Tp, H - B);
+    const lowTxt = "Lägst " + tkr(pts[mi]) + (mi ? " i " + MONL[mi - 1] : " vid årets start");
+    kids.push(sv("text", { class: "cv-low", x: (x(mi) + (mi > 9 ? -6 : 6)).toFixed(1), y: (y(pts[mi]) + 16).toFixed(1), "text-anchor": mi > 9 ? "end" : "start" }, lowTxt));
+    return h("figure", { class: "curve chart wide", id: "ch-kassa" },
+      h("figcaption", { class: "cv-head" }, h("span", { class: "label", text: "Utgående kassa per månad, budget" })),
+      sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Utgående kassa per månad. " + lowTxt + ", " + tkr(pts[12]) + " i december. Kreditgräns " + tkr(kred) + "." }, ...kids),
+      h("div", { class: "cv-tip", hidden: true, "aria-hidden": "true" }),
+      h("figcaption", { text: "Under noll används krediten. Den streckade linjen är kreditgränsen, SEB och Treyd tillsammans: går kassan under den räcker inte krediten." }));
+  }
+
+  // etiketterna till höger om kurvan: flyttas isär så att de inte ligger på varandra, med ett kort streck till sin linje
+  function endLabels(kids, ends, x0, top, bot) {
+    const GAP = 15; ends.forEach((e) => { e.y0 = e.y; }); ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < GAP) ends[i].y = ends[i - 1].y + GAP;
+    const over = ends.length ? ends[ends.length - 1].y - bot : 0;
+    if (over > 0) { ends[ends.length - 1].y -= over; for (let i = ends.length - 2; i >= 0; i--) if (ends[i + 1].y - ends[i].y < GAP) ends[i].y = ends[i + 1].y - GAP; }
+    if (ends.length && ends[0].y < top) { const up = top - ends[0].y; ends.forEach((e) => { e.y += up; }); }
+    for (const e of ends) {
+      if (Math.abs(e.y - e.y0) > 2) kids.push(sv("path", { class: "cv-lead", d: "M" + (x0 + 2) + " " + e.y0.toFixed(1) + " L" + (x0 + 9) + " " + e.y.toFixed(1) }));
+      kids.push(sv("text", { class: e.c, x: x0 + 12, y: e.y + 4 }, e.t));
+    }
   }
 
   function viewInkop(M) {
@@ -914,7 +1130,7 @@ header.top { position: relative; }
     return [
       block("Inköp per leverantör", "Inköpsvärde per leverantör i den månad varorna faktureras. SS27 " + msek(total(M.ss27)) + " MSEK och FW27 " + msek(total(M.fw27)) + " MSEK. Lagda POs följer PLM, och resten är uppskattningar upp till ramen.", table("lev", rowsLev, { label: "Inköp per leverantör", corner: "Budget 2027" })),
       block("Leverantörsbetalningar", "Samma inköp flyttade till betalningsmånad enligt varje leverantörs villkor.", table("bet", rows2, { label: "Leverantörsbetalningar", corner: "Budget 2027" }), terms),
-      block("Kassaflöde med ingående och utgående balans", "Inklusive löpande moms och preliminärskatt. Kvartals- och helårskolumnerna visar ingående balans vid periodens start och utgående vid dess slut.", table("kas", rows3, { label: "Kassaflöde", corner: "Budget 2027" })),
+      block("Kassaflöde med ingående och utgående balans", "Inklusive löpande moms och preliminärskatt. Kvartals- och helårskolumnerna visar ingående balans vid periodens start och utgående vid dess slut.", kassaChart(M), table("kas", rows3, { label: "Kassaflöde", corner: "Budget 2027" })),
     ];
   }
 
@@ -1140,18 +1356,6 @@ header.top { position: relative; }
         ...(off.length ? [h("p", { class: "akt-off" }, h("b", { text: "Ligger inte ute i butiken: " }), off.map((p) => p.t + " (" + fmt(pos(p.lager), "n") + " i lager, " + (OFF[p.status] || "ej aktiv") + ")").join(", ") + ".")] : [])));
     };
 
-    // etiketterna till höger om kurvan: flyttas isär så att de inte ligger på varandra, med ett kort streck till sin linje
-    const endLabels = (kids, ends, x0, top, bot) => {
-      const GAP = 15; ends.forEach((e) => { e.y0 = e.y; }); ends.sort((a, b) => a.y - b.y);
-      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < GAP) ends[i].y = ends[i - 1].y + GAP;
-      const over = ends.length ? ends[ends.length - 1].y - bot : 0;
-      if (over > 0) { ends[ends.length - 1].y -= over; for (let i = ends.length - 2; i >= 0; i--) if (ends[i + 1].y - ends[i].y < GAP) ends[i].y = ends[i + 1].y - GAP; }
-      if (ends.length && ends[0].y < top) { const up = top - ends[0].y; ends.forEach((e) => { e.y += up; }); }
-      for (const e of ends) {
-        if (Math.abs(e.y - e.y0) > 2) kids.push(sv("path", { class: "cv-lead", d: "M" + (x0 + 2) + " " + e.y0.toFixed(1) + " L" + (x0 + 9) + " " + e.y.toFixed(1) }));
-        kids.push(sv("text", { class: e.c, x: x0 + 12, y: e.y + 4 }, e.t));
-      }
-    };
     // cumulative sell-through since launch, the target at day 90 and, for younger drops, the forecast at the current pace
     const curve = (d, T) => {
       const pts = (Array.isArray(d.kurva) ? d.kurva : []).filter((p) => Array.isArray(p) && p.length === 2);
@@ -1754,7 +1958,24 @@ header.top { position: relative; }
     if (b.dataset.sell === "open") for (const x of ((S.sellthrough || {}).drops || [])) UI.openDrops.add(x.id); else UI.openDrops.clear();
     render();
   });
+  // hovring i diagrammen: rutan med månadens siffror följer pekaren
+  $("view").addEventListener("pointermove", (e) => {
+    const hit = e.target.closest && e.target.closest("[data-tip]");
+    document.querySelectorAll(".cv-tip").forEach((t) => { if (!hit || !t.parentNode.contains(hit)) t.hidden = true; });
+    document.querySelectorAll(".cv-hit.on").forEach((r) => { if (r !== hit) r.classList.remove("on"); });
+    if (!hit) return;
+    const fig = hit.closest("figure"), tip = fig && fig.querySelector(".cv-tip"); if (!tip) return;
+    const [head, ...rest] = hit.getAttribute("data-tip").split("|");
+    tip.replaceChildren(h("b", { text: head }), ...rest.map((x) => h("span", { text: x })));
+    hit.classList.add("on");
+    tip.hidden = false;
+    const fr = fig.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    let lx = e.clientX - fr.left + 14; if (lx + tw > fr.width) lx = e.clientX - fr.left - tw - 14;
+    tip.style.left = Math.max(0, lx) + "px"; tip.style.top = Math.max(0, e.clientY - fr.top - th - 10) + "px";
+  });
+  $("view").addEventListener("pointerleave", () => { document.querySelectorAll(".cv-tip").forEach((t) => { t.hidden = true; }); document.querySelectorAll(".cv-hit.on").forEach((r) => r.classList.remove("on")); });
   $("view").addEventListener("change", (e) => {
+    if (e.target.matches("select[data-ub]")) { UI.ubM = +e.target.value; render(); const el = $("ub-man"); if (el) el.focus(); return; }
     if (e.target.matches("select[data-cv]")) { const id = e.target.dataset.cv; if (e.target.value === "") delete UI.curve[id]; else UI.curve[id] = +e.target.value; render(); const el = $("cv-" + id); if (el) el.focus(); return; }
     if (e.target.matches("input.cell")) applyEdit(e.target);
   });
