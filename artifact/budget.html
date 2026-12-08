@@ -347,8 +347,12 @@ footer.foot { font-size: 14px; color: var(--muted); max-width: 90ch; border-top:
 .ubpick { display: inline-flex; align-items: center; gap: 10px; }
 .ubpick .label { font-weight: 700; }
 .ubpick select { font: inherit; font-size: 15px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); padding: 5px 8px; }
-table.grid.ub { min-width: 860px; }
-table.grid.ub th.lbl { width: 330px; }
+table.grid.ub { width: auto; min-width: 640px; }
+table.grid.ub td { min-width: 84px; }
+table.grid.ub th.lbl { width: 220px; min-width: 180px; }
+.ubwrap .aktfold .aktn { font-variant-numeric: tabular-nums; }
+.ubin { display: grid; gap: 12px; padding: 2px 16px 16px; }
+.ubin > #s-ub { justify-self: start; max-width: 100%; }
 table.grid.ub thead tr.grp th { border-bottom: 1px solid var(--line-strong); padding-bottom: 4px; text-align: center; }
 table.grid.ub .ytd { border-left: 1px solid var(--line-strong); }
 table.grid.ub td.ub-b { color: var(--muted); }
@@ -449,7 +453,7 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
   let db = null, canEdit = true, loaded = false, saveError = "";
   const UI = { tab: "resultat", mode: "months", openDrops: new Set(), openProds: new Set(), curve: {}, delArm: null, sort: { k: null, dir: -1 }, lsort: {}, aktHide: new Set() };
   let AKT = [], akt = null; // aktiveringar (finns bara på performance-sajten)
-  try { const t = localStorage.getItem("rb27.tab"); if (t) UI.tab = t; const m = localStorage.getItem("rb27.mode"); if (m) UI.mode = m; const a = JSON.parse(localStorage.getItem("rb27.aktHide") || "[]"); if (Array.isArray(a)) UI.aktHide = new Set(a.map(String)); } catch (e) {}
+  try { const t = localStorage.getItem("rb27.tab"); if (t) UI.tab = t; const m = localStorage.getItem("rb27.mode"); if (m) UI.mode = m; UI.ubOpen = localStorage.getItem("rb27.ubOpen") === "1"; UI.ubPer = localStorage.getItem("rb27.ubPer") || null; const a = JSON.parse(localStorage.getItem("rb27.aktHide") || "[]"); if (Array.isArray(a)) UI.aktHide = new Set(a.map(String)); } catch (e) {}
 
   /* ---------- helpers ---------- */
   function h(tag, attrs, ...kids) {
@@ -851,61 +855,69 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
     const Y = 2027;
     const bok = bokAr(Y), shop = shopAr(Y);
     const lastBok = bok ? bok.last : -1, shopCur = shop ? shop.cur : -1;
-    const maxM = Math.max(lastBok, shopCur);
-    let sel = UI.ubM == null ? Math.max(0, lastBok >= 0 ? lastBok : shopCur) : UI.ubM;
-    sel = Math.min(11, Math.max(0, sel));
-    const ytd = ALL.filter((i) => i <= sel);
-    const pagar = shop && sel === shop.cur && shop.andel < 1;     // vald månad är inte slut än
-    const marketing = add(M.meta, M.kampanj), omkAll = add(M.omk, M.maria);
+    // vald period: "m0"–"m11" eller "q0"–"q3"; utan val den senaste bokförda månaden
+    let per = UI.ubPer || "m" + Math.max(0, lastBok >= 0 ? lastBok : shopCur);
+    if (!/^[mq]\d+$/.test(per)) per = "m0";
+    const isQ = per[0] === "q", pn = Math.min(isQ ? 3 : 11, +per.slice(1));
+    const idx = isQ ? QIDX[pn] : [pn], end = idx[idx.length - 1];
+    const ytd = ALL.filter((i) => i <= end);
+    const lopande = (i) => shop && i === shop.cur && shop.andel < 1;
     const rows = [
-      { k: "ecom", label: "Nettoförsäljning e-com", sub: "Shopify, varje morgon", u: shop ? shop.v : null, b: M.ecom, rev: true, shop: true },
-      { t: "head", label: "Enligt bokföringen" },
-      { k: "int", label: "Intäkter", sub: "Fortnox 3000–3999", u: bok && bok.int, b: M.netto, rev: true, cls: "sub" },
-      { k: "ksv", label: "KSV", sub: "4000–4999 utom Global-E och Gimp", u: bok && bok.ksv, b: M.ksv },
-      { k: "gm1", label: "GM1", sub: "Intäkter minus KSV", u: bok && bok.gm1, b: M.gm1, rev: true, cls: "sub" },
-      { k: "frakt", label: "Frakt & avgifter", sub: "Global-E, Gimp och betalavgifter", u: bok && bok.frakt, b: M.frakt },
-      { k: "mark", label: "Marketing", sub: "5900–5999", u: bok && bok.mark, b: marketing },
-      { k: "omk", label: "Omkostnader och Mariahissen", sub: "Övriga 5000–6999, valuta, avskrivningar och ränta", u: bok && bok.omk, b: omkAll },
-      { k: "loner", label: "Löner/Konsulter", sub: "7000–7699 och konsultarvoden 6550–6559", u: bok && bok.loner, b: M.loner },
-      { k: "res", label: "Resultat", sub: "Före bokslutsdispositioner och skatt", u: bok && bok.resultat, b: M.resultat, rev: true, cls: "result" },
+      { k: "ecom", label: "E-com (Shopify)", u: shop ? shop.v : null, b: M.ecom, rev: true, shop: true },
+      { k: "int", label: "Intäkter", u: bok && bok.int, b: M.netto, rev: true, cls: "sub" },
+      { k: "ksv", label: "KSV", u: bok && bok.ksv, b: M.ksv },
+      { k: "gm1", label: "GM1", u: bok && bok.gm1, b: M.gm1, rev: true, cls: "sub" },
+      { k: "frakt", label: "Frakt & avgifter", u: bok && bok.frakt, b: M.frakt },
+      { k: "mark", label: "Marketing", u: bok && bok.mark, b: add(M.meta, M.kampanj) },
+      { k: "omk", label: "Omkostnader & Mariahissen", u: bok && bok.omk, b: add(M.omk, M.maria) },
+      { k: "loner", label: "Löner/Konsulter", u: bok && bok.loner, b: M.loner },
+      { k: "res", label: "Resultat", u: bok && bok.resultat, b: M.resultat, rev: true, cls: "result" },
     ];
-    // utfall och budget för en rad över ett antal månader: bara månader med utfall räknas, och en löpande
-    // månad jämförs mot budgeten för de dagar som gått
-    const pair = (r, idx) => {
-      if (!r.u) return { u: null, b: idx.reduce((s, i) => s + n(r.b[i]), 0) };
-      const has = idx.filter((i) => r.u[i] != null);
-      if (!has.length) return { u: null, b: idx.reduce((s, i) => s + n(r.b[i]), 0) };
-      const b = has.reduce((s, i) => s + n(r.b[i]) * (r.shop && pagar && i === sel ? shop.andel : 1), 0);
-      return { u: has.reduce((s, i) => s + n(r.u[i]), 0), b, del: has.length < idx.length };
+    // bara månader med utfall jämförs, och en löpande månad mot budgeten för de dagar som gått
+    const pair = (r, ix) => {
+      const has = r.u ? ix.filter((i) => r.u[i] != null) : [];
+      if (!has.length) return { u: null, b: ix.reduce((s, i) => s + n(r.b[i]), 0) };
+      return { u: has.reduce((s, i) => s + n(r.u[i]), 0), b: has.reduce((s, i) => s + n(r.b[i]) * (r.shop && lopande(i) ? shop.andel : 1), 0) };
     };
     const diffTd = (r, x) => {
       if (x.u == null) return h("td", { class: "ub-d", text: "–" });
-      const d = x.u - x.b, bra = r.rev ? d >= 0 : d <= 0, pct = x.b ? d / Math.abs(x.b) : null;
-      return h("td", { class: "ub-d " + (Math.abs(d) < 500 ? "" : bra ? "ok" : "neg") },
-        (d > 0.5 ? "+" : "") + fmt(d, "tkr"), pct != null && Math.abs(d) >= 500 ? h("small", { text: (pct > 0 ? "+" : "") + group(pct * 100, 0) + NB + "%" }) : null);
+      const d = x.u - x.b, bra = r.rev ? d >= 0 : d <= 0;
+      return h("td", { class: "ub-d " + (Math.abs(d) < 500 ? "" : bra ? "ok" : "neg"), title: x.b ? (d > 0 ? "+" : "") + group(d / Math.abs(x.b) * 100, 0) + " % mot budget" : null, text: (d > 0.5 ? "+" : "") + fmt(d, "tkr") });
     };
-    const t = h("table", { class: "grid ub" });
+    const namn = isQ ? "Q" + (pn + 1) : MONL[pn][0].toUpperCase() + MONL[pn].slice(1);
+    const del = idx.some((i) => lopande(i) || (i > lastBok && i <= shopCur));
+    const t = h("table", { class: "grid ub compact" });
     t.append(h("thead", null,
-      h("tr", { class: "grp" }, h("th", { class: "lbl", scope: "col", rowSpan: 2, text: "Tkr" }), h("th", { scope: "colgroup", colSpan: 3, text: MONL[sel][0].toUpperCase() + MONL[sel].slice(1) + (pagar ? " hittills" : "") }), h("th", { scope: "colgroup", colSpan: 3, class: "ytd", text: "Hittills i år" })),
-      h("tr", null, ...["Utfall", "Budget", "Avvikelse"].map((x) => h("th", { scope: "col", text: x })), ...["Utfall", "Budget", "Avvikelse"].map((x, i) => h("th", { scope: "col", class: i ? null : "ytd", text: x })))));
+      h("tr", { class: "grp" }, h("th", { class: "lbl", scope: "col", rowSpan: 2, text: "Tkr" }), h("th", { scope: "colgroup", colSpan: 3, text: namn + (del ? " hittills" : "") }), h("th", { scope: "colgroup", colSpan: 3, class: "ytd", text: "Hittills i år" })),
+      h("tr", null, ...["Utfall", "Budget", "±"].map((x) => h("th", { scope: "col", text: x })), ...["Utfall", "Budget", "±"].map((x, i) => h("th", { scope: "col", class: i ? null : "ytd", text: x })))));
     const tb = h("tbody");
     for (const r of rows) {
-      if (r.t === "head") { tb.append(h("tr", { class: "head" }, h("th", { class: "lbl", scope: "rowgroup", text: r.label }), h("td", { colSpan: 6 }))); continue; }
-      const m = pair(r, [sel]), y = pair(r, ytd);
-      tb.append(h("tr", { class: r.cls || null }, h("th", { class: "lbl", scope: "row" }, r.label, r.sub ? h("small", { text: r.sub + (r.shop && pagar ? ". Budgeten för " + shop.dag + " av " + shop.dim + " dagar" : "") }) : null),
+      const m = pair(r, idx), y = pair(r, ytd);
+      tb.append(h("tr", { class: r.cls || null }, h("th", { class: "lbl", scope: "row", text: r.label }),
         h("td", { text: fmt(m.u, "tkr") }), h("td", { class: "ub-b", text: fmt(m.b, "tkr") }), diffTd(r, m),
         h("td", { class: "ytd", text: fmt(y.u, "tkr") }), h("td", { class: "ub-b", text: fmt(y.b, "tkr") }), diffTd(r, y)));
     }
     t.append(tb);
-    const pick = h("label", { class: "ubpick" }, h("span", { class: "label", text: "Månad" }),
-      h("select", { "data-ub": "1", id: "ub-man", "aria-label": "Månad att jämföra" }, ALL.map((i) => h("option", { value: String(i), selected: i === sel, text: MONL[i][0].toUpperCase() + MONL[i].slice(1) + (i <= lastBok ? "" : i <= maxM ? " · bara Shopify" : " · inte bokförd") }))));
-    const lede = (lastBok >= 0 ? "Bokföringen i Fortnox är klar till och med " + MONL[lastBok] + " " + Y + ". " : "Raderna från bokföringen fylls i när januari " + Y + " är bokförd i Fortnox. ")
-      + "Nettoförsäljningen e-com kommer från Shopify varje morgon. Avvikelse är utfall minus budget: grönt är bättre än budget, rött sämre. Kostnader visas som positiva tal."
-      + " Hittills i år räknar bara månader som har utfall.";
-    return block("Utfall mot budget " + Y, lede, h("div", { class: "ubbar" }, pick), h("div", { class: "scroller", id: "s-ub", tabIndex: 0, role: "region", "aria-label": "Utfall mot budget" }, t),
+    // stängd: en rad med resultatet (eller e-com innan något är bokfört) för vald period
+    const sum = (() => {
+      const r = lastBok >= 0 ? rows[rows.length - 1] : rows[0], x = pair(r, idx);
+      if (x.u == null) return namn + ": inget utfall än";
+      const d = x.u - x.b;
+      return namn + (del ? " hittills" : "") + ": " + r.label.toLowerCase().replace(" (shopify)", "") + " " + tkr(x.u) + ", " + (d >= 0 ? "+" : "") + tkr(d) + " mot budget";
+    })();
+    const open = !!UI.ubOpen;
+    const opt = (v, txt) => h("option", { value: v, selected: v === per, text: txt });
+    const pick = h("select", { "data-ub": "1", id: "ub-per", "aria-label": "Period" },
+      h("optgroup", { label: "Månad" }, ALL.map((i) => opt("m" + i, MONL[i][0].toUpperCase() + MONL[i].slice(1)))),
+      h("optgroup", { label: "Kvartal" }, QIDX.map((_, q) => opt("q" + q, "Q" + (q + 1)))));
+    const btn = h("button", { type: "button", class: "aktfold", id: "ub-fold", "data-ubfold": "1", "aria-expanded": String(open) },
+      h("span", { class: "tog", "aria-hidden": "true", text: open ? "−" : "+" }), h("span", { class: "label", text: "Utfall mot budget " + Y }), h("span", { class: "aktn", text: sum }));
+    return h("section", { class: "block" }, h("div", { class: "aktwrap ubwrap" + (open ? "" : " hid") }, btn, open ? h("div", { class: "ubin" },
+      h("div", { class: "ubbar" }, h("label", { class: "ubpick" }, h("span", { class: "label", text: "Period" }), pick)),
+      h("div", { class: "scroller", id: "s-ub", tabIndex: 0, role: "region", "aria-label": "Utfall mot budget" }, t),
       h("div", { class: "charts" },
-        barChart({ id: "ch-salj", titel: "Nettoförsäljning e-com per månad", budget: M.ecom, utfall: shop ? shop.v : null, pagar: shop && shop.andel < 1 ? shop.cur : null, not: "Utfall från Shopify." + (shop && shop.andel < 1 ? " Den löpande månaden är ljusare." : "") }),
-        barChart({ id: "ch-res", titel: "Resultat per månad", budget: M.resultat, utfall: bok ? bok.resultat : null, not: "Utfall från Fortnox, bokförda månader." })));
+        barChart({ id: "ch-salj", titel: "E-com per månad", budget: M.ecom, utfall: shop ? shop.v : null, pagar: shop && shop.andel < 1 ? shop.cur : null }),
+        barChart({ id: "ch-res", titel: "Resultat per månad", budget: M.resultat, utfall: bok ? bok.resultat : null }))) : null));
   }
 
   /* ---------- diagram ---------- */
@@ -942,7 +954,7 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
         h("span", { class: "cv-key" }, h("i", { class: "sw utf", "aria-hidden": "true" }), "Utfall", h("i", { class: "sw bud", "aria-hidden": "true" }), "Budget")),
       sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label }, ...kids),
       h("div", { class: "cv-tip", hidden: true, "aria-hidden": "true" }),
-      h("figcaption", { text: (har ? "" : "Inget utfall för " + 2027 + " än. ") + o.not }));
+      har ? null : h("figcaption", { text: "Inget utfall än." }));
   }
   // likviditet: utgående kassa per månad mot kreditgränsen
   function kassaChart(M) {
@@ -1826,6 +1838,8 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
     if (q.patch) flush(doc); else setStatus();
   }
   $("view").addEventListener("click", (e) => {
+    const uf = e.target.closest("button[data-ubfold]");
+    if (uf) { UI.ubOpen = !UI.ubOpen; try { localStorage.setItem("rb27.ubOpen", UI.ubOpen ? "1" : ""); } catch (x) {} render(); const el = $("ub-fold"); if (el) el.focus(); return; }
     const pb = e.target.closest("button[data-prod]");
     if (pb) { const k = pb.dataset.prod; if (UI.openProds.has(k)) UI.openProds.delete(k); else UI.openProds.add(k); render(); const el = $(pb.id); if (el) el.focus(); return; }
     const cb = e.target.closest("button[data-curve]");
@@ -1870,7 +1884,7 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
   });
   $("view").addEventListener("pointerleave", () => { document.querySelectorAll(".cv-tip").forEach((t) => { t.hidden = true; }); document.querySelectorAll(".cv-hit.on").forEach((r) => r.classList.remove("on")); });
   $("view").addEventListener("change", (e) => {
-    if (e.target.matches("select[data-ub]")) { UI.ubM = +e.target.value; render(); const el = $("ub-man"); if (el) el.focus(); return; }
+    if (e.target.matches("select[data-ub]")) { UI.ubPer = e.target.value; try { localStorage.setItem("rb27.ubPer", UI.ubPer); } catch (x) {} render(); const el = $("ub-per"); if (el) el.focus(); return; }
     if (e.target.matches("select[data-cv]")) { const id = e.target.dataset.cv; if (e.target.value === "") delete UI.curve[id]; else UI.curve[id] = +e.target.value; render(); const el = $("cv-" + id); if (el) el.focus(); return; }
     if (e.target.matches("input.cell")) applyEdit(e.target);
   });
