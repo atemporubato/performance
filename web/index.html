@@ -1718,7 +1718,9 @@ header.top { position: relative; }
       return { p, g, utd, netto, kost: k, bv, lv: pos(p.lager) * n(k), akt: isActive(p), m: bv != null && netto > 0 ? bv / netto : null }; };
     const rs = NZ.map((p) => mk(p, "NOOS"));
     for (const d of D.drops) for (const p of d.produkter || []) if (!nzSet.has(p.t)) rs.push(mk(p, p.klass === "NOOS" ? "NOOS" : d.namn));
-    const all = rs.filter((r) => r.utd || r.netto || r.lv);
+    // droppar som inte ska visas bland de aktiva; plaggen räknas då inte heller in i summorna
+    const DOLJ = new Set(["AW26 Drop 1", "SS26 Drop 1"]);
+    const all = rs.filter((r) => (r.utd || r.netto || r.lv) && !(r.akt && DOLJ.has(r.g)));
     if (!all.length) return [block("Marginaler", "Inga sålda produkter ännu.")];
     // nb = nettoförsäljningen för de produkter som har en bruttovinst, så att marginalen räknas på samma underlag
     const sum = (a) => a.reduce((t, r) => ({ ant: t.ant + 1, utd: t.utd + r.utd, netto: t.netto + r.netto, bv: t.bv + n(r.bv), nb: t.nb + (r.bv != null ? r.netto : 0), lv: t.lv + r.lv }), { ant: 0, utd: 0, netto: 0, bv: 0, nb: 0, lv: 0 });
@@ -1775,7 +1777,7 @@ header.top { position: relative; }
       h("section", { class: "block" }, h("ul", { class: "notes" },
         h("li", null, h("b", { text: "Marginal" }), " = bruttovinst delat med nettoförsäljning, efter returer och rabatter och utan moms. Bruttovinsten är nettoförsäljningen minus inpriset per såld enhet, och inpriset är kostnaden per artikel i Shopify i dag (första varianten), eller det rättade inpriset där Shopifys är fel. Frakt, tull och DDP-kostnader ingår inte, så marginalen på försäljning till UK och USA ser högre ut än den är. Snittpriset är nettoförsäljning per såld enhet."),
         h("li", null, h("b", { text: "Färgerna" }), ": rött under 65 %, gult från 65 till 70 %, grönt över 70 %."),
-        h("li", null, h("b", { text: "Indelningen" }), ": Aktiva nu är produkter som ligger ute i butiken i Shopify, Inte aktiva är utkast, olistade och arkiverade. NOOS är plagg med taggen NOOS och räknas på de senaste 12 månaderna. Övriga plagg ligger under sin drop och räknas sedan lanseringen. Summorna blandar därför perioder." + (NZ.length ? "" : " NOOS-plagg utanför dropparna kommer med vid nästa uppdatering från Shopify.")))),
+        h("li", null, h("b", { text: "Indelningen" }), ": Aktiva nu är produkter som ligger ute i butiken i Shopify, Inte aktiva är utkast, olistade och arkiverade. NOOS är plagg med taggen NOOS och räknas på de senaste 12 månaderna. Övriga plagg ligger under sin drop och räknas sedan lanseringen. Summorna blandar därför perioder. Aktiva plagg i AW26 Drop 1 och SS26 Drop 1 visas inte och ingår inte i summorna." + (NZ.length ? "" : " NOOS-plagg utanför dropparna kommer med vid nästa uppdatering från Shopify.")))),
     ];
   }
 
