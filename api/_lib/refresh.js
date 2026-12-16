@@ -140,7 +140,7 @@ async function noos(doc, q, gql, D) {
   const weeks = []; for (let k = NOOS_VECKOR; k >= 1; k--) weeks.push(addDays(mon, -7 * k));
   const nodes = []; let after = null;
   for (let page = 0; page < 8; page++) {
-    const d = await gql(`query($a:String){ products(first:25, after:$a, query:"tag:NOOS status:active"){ nodes{ title status productType totalInventory variants(first:30){ nodes{ title inventoryQuantity } } } pageInfo{ hasNextPage endCursor } } }`, { a: after });
+    const d = await gql(`query($a:String){ products(first:25, after:$a, query:"tag:NOOS status:active"){ nodes{ title status productType totalInventory variants(first:30){ nodes{ title inventoryQuantity } } forst: variants(first:1){ nodes{ inventoryItem{ unitCost{ amount } } } } } pageInfo{ hasNextPage endCursor } } }`, { a: after });
     nodes.push(...d.products.nodes);
     if (!d.products.pageInfo.hasNextPage) break;
     after = d.products.pageInfo.endCursor;
@@ -150,8 +150,16 @@ async function noos(doc, q, gql, D) {
   for (const r of rows) { const i = idx.get(String(r.week).slice(0, 10)); if (i == null || !r.product_title) continue; const k = norm(r.product_title); if (!by.has(k)) by.set(k, new Array(NOOS_VECKOR).fill(0)); by.get(k)[i] += num(r.net_items_sold); }
   doc.noos = { sista: addDays(mon, -1), produkter: nodes.map((p) => {
     const vs = p.variants.nodes.filter((v) => v.title && v.title !== "Default Title");
-    return { t: p.title, typ: p.productType || "", klass: "NOOS", status: p.status, lager: p.totalInventory, st: vs.length > 1 ? vs.map((v) => ({ s: v.title, l: num(v.inventoryQuantity), u: 0 })) : undefined, v: by.get(norm(p.title)) || new Array(NOOS_VECKOR).fill(0) };
+    const c = p.forst && p.forst.nodes[0] && p.forst.nodes[0].inventoryItem && p.forst.nodes[0].inventoryItem.unitCost;
+    return { t: p.title, typ: p.productType || "", klass: "NOOS", status: p.status, lager: p.totalInventory, kost: c ? num(c.amount) : undefined, st: vs.length > 1 ? vs.map((v) => ({ s: v.title, l: num(v.inventoryQuantity), u: 0 })) : undefined, v: by.get(norm(p.title)) || new Array(NOOS_VECKOR).fill(0) };
   }) };
+  // marginalen på fliken Marginaler: sålt, nettoförsäljning och bruttovinst de senaste 12 månaderna, alla ordrar. Fel här stoppar inte NOOS-listan.
+  try {
+    const m = new Map();
+    for (const r of table(await q(`FROM sales SHOW net_items_sold, net_sales, gross_profit WHERE product_tags CONTAINS 'NOOS' GROUP BY product_title SINCE -365d UNTIL today LIMIT 1000`))) if (r.product_title) m.set(norm(r.product_title), r);
+    for (const p of doc.noos.produkter) { const r = m.get(norm(p.t)); p.utd = r ? num(r.net_items_sold) : 0; p.netto = r ? Math.round(num(r.net_sales)) : 0; if (r && r.gross_profit != null) p.bv = Math.round(num(r.gross_profit)); }
+    doc.noos.margDagar = 365;
+  } catch (e) { doc.noos.margFel = String(e.message || e).slice(0, 200); }
   return doc.noos;
 }
 
