@@ -208,6 +208,14 @@ table.grid td.note { text-align: left; white-space: normal; color: var(--muted);
 section.drop { display: grid; gap: 12px; border-top: 3px solid var(--ink); padding-top: 14px; }
 section.drop + section.drop { margin-top: 20px; }
 .drophead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.mhead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 28px; }
+.mhead h2 { margin: 0; }
+.mhead .kpis { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.mhead .kpi { display: grid; gap: 1px; text-align: right; }
+.mhead .kpi .label { font-weight: 700; }
+.mhead .kpi .kv { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mhead .kpi.big .kv { font-size: 24px; line-height: 1.05; }
+@media (max-width: 640px) { .mhead .kpis { margin-left: 0; } .mhead .kpi { text-align: left; } }
 button.dropbtn { font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; margin: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 12px; text-align: left; }
 button.dropbtn .tog { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--ink); font-size: 20px; line-height: 1; flex: none; }
 button.dropbtn:hover .tog, section.drop.open button.dropbtn .tog { background: var(--ink); color: var(--on-ink); }
@@ -396,6 +404,7 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
       <button type="button" role="tab" id="tab-inkop" data-tab="inkop">Inköp &amp; likviditet</button>
       <button type="button" role="tab" id="tab-acquisition" data-tab="acquisition">Acquisition</button>
       <button type="button" role="tab" id="tab-sell" data-tab="sell">Sell-through</button>
+      <button type="button" role="tab" id="tab-marginaler" data-tab="marginaler">Marginaler</button>
       <button type="button" role="tab" id="tab-antaganden" data-tab="antaganden">Antaganden</button>
     </nav>
     <div class="tools">
@@ -1526,37 +1535,7 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
       t.append(tb);
       out.push(h("section", { class: "drop" + (open ? " open" : "") }, head, status, lyBox(d, T), cv, aktivBox(d, ps), h("div", { class: "scroller", id: "s-sell-" + d.id, tabIndex: 0, role: "region", "aria-label": "Sell-through " + d.namn }, t)));
     }
-    // marginaler: alla produkter i dropparna, per produkt, kategori eller drop. Går att fälla in som Behöver aktiveras.
-    // inpris per enhet: det rättade där Shopifys kostnad är fel (kostRattning), annars kostnaden per artikel i Shopify
-    const KR = D.kostRattning && typeof D.kostRattning === "object" ? D.kostRattning : {};
-    const kostOf = (p) => (KR[p.t] != null ? n(KR[p.t]) : p.kost != null ? n(p.kost) : null);
-    // bruttovinst = nettoförsäljning minus inpris per såld enhet, samma räkning överallt; utan inpris används Shopifys bruttovinst
-    const bvOf = (p) => { const k = kostOf(p); return k != null ? n(p.netto) - n(p.utd) * k : p.bv != null ? n(p.bv) : null; };
-    const margBlock = () => {
-      const rs = D.drops.flatMap((d) => (d.produkter || []).map((p) => { const k = kostOf(p), utd = n(p.utd), netto = n(p.netto);
-        return { p, d, utd, netto, kost: k, bv: bvOf(p), lv: pos(p.lager) * n(k) }; })).filter((r) => r.utd || r.netto || r.lv);
-      if (!rs.length) return null;
-      // nb = nettoförsäljningen för de produkter som har en bruttovinst, så att marginalen räknas på samma underlag
-      const sum = (a) => a.reduce((t, r) => ({ ant: t.ant + 1, utd: t.utd + r.utd, netto: t.netto + r.netto, bv: t.bv + n(r.bv), nb: t.nb + (r.bv != null ? r.netto : 0), lv: t.lv + r.lv }), { ant: 0, utd: 0, netto: 0, bv: 0, nb: 0, lv: 0 });
-      const mg = (bv, netto) => (bv != null && netto > 0 ? fmt(bv / netto, "pct") : "–"), T = sum(rs), hide = UI.aktHide.has("marg"), vy = ["prod", "kat", "drop"].includes(UI.margVy) ? UI.margVy : "prod";
-      const btn = h("button", { type: "button", class: "aktfold", id: "akf-marg", "data-aktfold": "marg", "aria-expanded": String(!hide) }, h("span", { class: "tog", "aria-hidden": "true", text: hide ? "+" : "−" }),
-        h("span", { class: "label", text: "Marginaler" }), h("span", { class: "aktn", text: "marginal " + mg(T.bv, T.nb) + " · bruttovinst " + tkr(T.bv) + " på " + tkr(T.netto) + " netto" }));
-      if (hide) return h("section", { class: "block" }, h("div", { class: "aktwrap hid" }, btn));
-      let cols, rows;
-      if (vy === "prod") {
-        cols = [{ label: "Sålt" }, { label: "Snittpris, kr" }, { label: "Inpris, kr" }, { label: "Marginal", cls: "hl" }, { label: "Bruttovinst, tkr", cls: "gs" }, { label: "Netto, tkr" }, { label: "Lagervärde, tkr" }];
-        rows = rs.slice().sort((a, b) => n(b.bv) - n(a.bv)).map((r) => ({ label: r.p.t, sub: r.d.namn + (r.p.typ ? " · " + r.p.typ : ""), cells: [fmt(r.utd, "n"), r.utd > 0 && r.netto > 0 ? fmt(r.netto / r.utd, "n") : "–", r.kost != null ? fmt(r.kost, "n") : "–",
-          mg(r.bv, r.netto), r.bv != null ? fmt(r.bv, "tkr") : "–", fmt(r.netto, "tkr"), r.lv ? fmt(r.lv, "tkr") : "–"] }));
-      } else {
-        const g = new Map(); for (const r of rs) { const k = vy === "kat" ? (r.p.typ || "Övrigt") : r.d.namn; if (!g.has(k)) g.set(k, []); g.get(k).push(r); }
-        cols = [{ label: "Produkter" }, { label: "Sålt" }, { label: "Netto, tkr" }, { label: "Bruttovinst, tkr", cls: "gs" }, { label: "Marginal", cls: "hl" }, { label: "Lagervärde, tkr" }];
-        rows = [...g.entries()].map(([k, a]) => [k, sum(a)]).sort((a, b) => (vy === "kat" ? b[1].netto - a[1].netto : 0)).map(([k, x]) => ({ label: k, cells: [fmt(x.ant, "n"), fmt(x.utd, "n"), fmt(x.netto, "tkr"), fmt(x.bv, "tkr"), mg(x.bv, x.nb), x.lv ? fmt(x.lv, "tkr") : "–"] }));
-      }
-      const tog = h("div", { class: "seg", role: "group", "aria-label": "Visa marginaler per" }, ...[["prod", "Produkter"], ["kat", "Kategorier"], ["drop", "Droppar"]].map(([k, t]) =>
-        h("button", { type: "button", id: "margvy-" + k, "data-margvy": k, "aria-pressed": String(vy === k), text: t })));
-      return h("section", { class: "block" }, h("div", { class: "aktwrap" }, btn, h("div", { class: "ubin" }, h("div", { class: "subbar" }, tog), ledger("s-marg-" + vy, "Marginaler", cols, rows, true))));
-    };
-    const mb = margBlock(); if (mb) out.push(mb);
+    const { kostOf, bvOf } = inprisOf(D);
     // uppföljning: aktiveringar de senaste 60 dagarna och vad som hände efteråt
     const recent = [];
     for (const d of D.drops) for (const p of d.produkter || []) for (const e of events(p.t)) if (dnum(e.d) >= dnum(todayIso()) - 60 && dnum(e.d) >= dnum(d.lansering)) recent.push({ d, p, e, ef: effect(p, d.lansering, e) });
@@ -1590,11 +1569,54 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
       h("li", null, h("b", { text: "Nyckelstorlekar" }), " = de två till tre storlekar som tillsammans står för minst 55 % av försäljningen i produkttypen senaste året, bland de storlekar produkten finns i. Flaggan visas när en nyckelstorlek är slut, eller när nyckelstorlekarna är mindre än hälften så stor del av lagret som av försäljningen. Öppna en produkt för att se storlekarna."),
       h("li", null, h("b", { text: "Aktiveringar" }), " loggas av teamet med knappen Logga aktivering. Fyra saker kommer in automatiskt: gifting och giveaways från ordrar med taggen Influencer eller Giveaway i Shopify, Meta-annonser när annonsnamnet innehåller produktens namn och färg (till exempel \"IMG | R Shirt Indigo Denim\"), inlägg på Instagram när bildtexten nämner produkten och färgen, och skickade Klaviyo-kampanjer när kampanjnamnet eller ämnesraden gör det. Ett nyhetsbrev där plagget bara finns med i innehållet, och stories, behöver loggas för hand. Effekten är takten de 14 dagarna före mot dagarna efter, högst 14, räknat utan gåvor. Lanseringens första vecka räknas inte in i takten före, och en aktivering före dag 12 får ingen jämförelse. Grönt när det sålt minst två enheter mer än takten före och takten ökat minst 50 %."),
       h("li", null, h("b", { text: "Förra året" }), " = droppen med samma namn ett år tidigare (taggen med året minus ett, till exempel AW25DROP2), med lanseringen där försäljningen startade. Finns ingen sådan drop jämförs med produkttypen som dominerar droppen, utom NOOS, från samma datum förra året. Sell-through räknas som sålt delat med sålt plus lager dag 90."),
-      h("li", null, h("b", { text: "Marginal" }), " = bruttovinst delat med nettoförsäljning sedan lansering, efter returer och rabatter och utan moms. Bruttovinsten är nettoförsäljningen minus inpriset per såld enhet, och inpriset är kostnaden per artikel i Shopify i dag (första varianten), eller det rättade inpriset där Shopifys är fel. Samma räkning används i Topp och botten 10. Frakt, tull och DDP-kostnader ingår inte, så marginalen på försäljning till UK och USA ser högre ut än den är. Snittpriset är nettoförsäljning per såld enhet."),
+      h("li", null, h("b", { text: "Marginal" }), " i Topp och botten 10 räknas som på fliken Marginaler: nettoförsäljning minus inpris per såld enhet, delat med nettoförsäljningen."),
       h("li", null, h("b", { text: "Tillgängligt" }), " = sålt sedan lansering plus dagens lagersaldo i Shopify. För re-stock räknas alltså även lager som fanns före droppen."),
       h("li", null, h("b", { text: "Klass" }), ": NOOS har taggen NOOS. Nyhet är en produkt som skapades i Shopify högst 180 dagar före droppen. Övriga är Seasonal re-stock."),
       h("li", null, "Data från Shopify, hämtad " + dfmt(D.uppdaterad) + ". Drops följer taggarna SS26DROP1, SS26DROP2, AW26DROP1, AW26DROP2 och AW26COATS."))));
     return out;
+  }
+
+  // inpris per enhet: det rättade där Shopifys kostnad är fel (kostRattning), annars kostnaden per artikel i Shopify.
+  // bruttovinst = nettoförsäljning minus inpris per såld enhet, samma räkning överallt; utan inpris används Shopifys bruttovinst
+  function inprisOf(D) {
+    const KR = D.kostRattning && typeof D.kostRattning === "object" ? D.kostRattning : {};
+    const kostOf = (p) => (KR[p.t] != null ? n(KR[p.t]) : p.kost != null ? n(p.kost) : null);
+    const bvOf = (p) => { const k = kostOf(p); return k != null ? n(p.netto) - n(p.utd) * k : p.bv != null ? n(p.bv) : null; };
+    return { kostOf, bvOf };
+  }
+  // egen sida: alla produkter i dropparna, per produkt, kategori eller drop
+  function viewMarg() {
+    const D = S.sellthrough;
+    if (!D || !Array.isArray(D.drops)) return [block("Marginaler", "Underlaget från Shopify är inte inlagt ännu.")];
+    const pos = (v) => Math.max(0, n(v)), { kostOf, bvOf } = inprisOf(D);
+    const rs = D.drops.flatMap((d) => (d.produkter || []).map((p) => { const k = kostOf(p), utd = n(p.utd), netto = n(p.netto);
+      return { p, d, utd, netto, kost: k, bv: bvOf(p), lv: pos(p.lager) * n(k) }; })).filter((r) => r.utd || r.netto || r.lv);
+    if (!rs.length) return [block("Marginaler", "Inga sålda produkter i dropparna ännu.")];
+    // nb = nettoförsäljningen för de produkter som har en bruttovinst, så att marginalen räknas på samma underlag
+    const sum = (a) => a.reduce((t, r) => ({ ant: t.ant + 1, utd: t.utd + r.utd, netto: t.netto + r.netto, bv: t.bv + n(r.bv), nb: t.nb + (r.bv != null ? r.netto : 0), lv: t.lv + r.lv }), { ant: 0, utd: 0, netto: 0, bv: 0, nb: 0, lv: 0 });
+    const mg = (bv, netto) => (bv != null && netto > 0 ? fmt(bv / netto, "pct") : "–"), T = sum(rs), vy = ["prod", "kat", "drop"].includes(UI.margVy) ? UI.margVy : "prod";
+    const kpi = (label, value, cls) => h("div", { class: "kpi" + (cls ? " " + cls : "") }, h("span", { class: "label muted", text: label }), h("span", { class: "kv", text: value }));
+    let cols, rows;
+    if (vy === "prod") {
+      cols = [{ label: "Sålt" }, { label: "Snittpris, kr" }, { label: "Inpris, kr" }, { label: "Marginal", cls: "hl" }, { label: "Bruttovinst, tkr", cls: "gs" }, { label: "Netto, tkr" }, { label: "Lagervärde, tkr" }];
+      rows = rs.slice().sort((a, b) => n(b.bv) - n(a.bv)).map((r) => ({ label: r.p.t, sub: r.d.namn + (r.p.typ ? " · " + r.p.typ : ""), cells: [fmt(r.utd, "n"), r.utd > 0 && r.netto > 0 ? fmt(r.netto / r.utd, "n") : "–", r.kost != null ? fmt(r.kost, "n") : "–",
+        mg(r.bv, r.netto), r.bv != null ? fmt(r.bv, "tkr") : "–", fmt(r.netto, "tkr"), r.lv ? fmt(r.lv, "tkr") : "–"] }));
+    } else {
+      const g = new Map(); for (const r of rs) { const k = vy === "kat" ? (r.p.typ || "Övrigt") : r.d.namn; if (!g.has(k)) g.set(k, []); g.get(k).push(r); }
+      cols = [{ label: "Produkter" }, { label: "Sålt" }, { label: "Netto, tkr" }, { label: "Bruttovinst, tkr", cls: "gs" }, { label: "Marginal", cls: "hl" }, { label: "Lagervärde, tkr" }];
+      rows = [...g.entries()].map(([k, a]) => [k, sum(a)]).sort((a, b) => (vy === "kat" ? b[1].netto - a[1].netto : 0)).map(([k, x]) => ({ label: k, cells: [fmt(x.ant, "n"), fmt(x.utd, "n"), fmt(x.netto, "tkr"), fmt(x.bv, "tkr"), mg(x.bv, x.nb), x.lv ? fmt(x.lv, "tkr") : "–"] }));
+    }
+    const tog = h("div", { class: "seg", role: "group", "aria-label": "Visa marginaler per" }, ...[["prod", "Produkter"], ["kat", "Kategorier"], ["drop", "Droppar"]].map(([k, t]) =>
+      h("button", { type: "button", id: "margvy-" + k, "data-margvy": k, "aria-pressed": String(vy === k), text: t })));
+    return [
+      h("section", { class: "block" },
+        h("div", { class: "mhead" }, h("h2", { text: "Marginaler" }),
+          h("div", { class: "kpis" }, kpi("Marginal", mg(T.bv, T.nb), "big"), kpi("Bruttovinst", tkr(T.bv)), kpi("Netto", tkr(T.netto)), kpi("Lagervärde", tkr(T.lv)))),
+        h("div", { class: "subbar" }, tog), ledger("s-marg-" + vy, "Marginaler", cols, rows, true)),
+      h("section", { class: "block" }, h("ul", { class: "notes" },
+        h("li", null, h("b", { text: "Marginal" }), " = bruttovinst delat med nettoförsäljning sedan lansering, efter returer och rabatter och utan moms. Bruttovinsten är nettoförsäljningen minus inpriset per såld enhet, och inpriset är kostnaden per artikel i Shopify i dag (första varianten), eller det rättade inpriset där Shopifys är fel. Frakt, tull och DDP-kostnader ingår inte, så marginalen på försäljning till UK och USA ser högre ut än den är. Snittpriset är nettoförsäljning per såld enhet."),
+        h("li", null, "Produkterna är de som ligger i dropparna på Sell-through."))),
+    ];
   }
 
   function viewUtfall(M) {
@@ -1814,9 +1836,9 @@ table.grid.ub tr.result td.ub-d.ok::before { content: "▲ "; font-size: 10px; }
     document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === UI.tab)));
     $("mode-months").setAttribute("aria-pressed", String(UI.mode !== "quarters"));
     $("mode-quarters").setAttribute("aria-pressed", String(UI.mode === "quarters"));
-    const views = { resultat: viewResultat, inkop: viewInkop, acquisition: viewAcq, sell: viewSell, antaganden: viewAntaganden };
+    const views = { resultat: viewResultat, inkop: viewInkop, acquisition: viewAcq, sell: viewSell, marginaler: viewMarg, antaganden: viewAntaganden };
     const ST = { resultat: [["Utfall 2026 från Shopify hämtat", (S.referens || {}).uppdaterad], ["Bokföringen från Fortnox hämtad", (S.bokforing || {}).uppdaterad]], inkop: [["POs från PLM lästa", (S.inkop || {}).uppdaterad]],
-      acquisition: [["Utfall från Shopify, Meta, GA4 och Klaviyo hämtat", (S.utfall || {}).uppdaterad]], sell: [["Sell-through och lager från Shopify hämtade", (S.sellthrough || {}).uppdaterad]] };
+      acquisition: [["Utfall från Shopify, Meta, GA4 och Klaviyo hämtat", (S.utfall || {}).uppdaterad]], sell: [["Sell-through och lager från Shopify hämtade", (S.sellthrough || {}).uppdaterad]], marginaler: [["Försäljning, inpris och lager från Shopify hämtade", (S.sellthrough || {}).uppdaterad]] };
     const parts = (ST[UI.tab] || []).filter(([, iso]) => dlong(iso));
     const st = parts.length ? h("p", { class: "stamp", text: "Data: " + parts.map(([w, iso]) => w + " " + dlong(iso)).join(" · ") + "." }) : null;
     $("view").replaceChildren(...(st ? [st] : []), ...(views[UI.tab] || viewResultat)(M));

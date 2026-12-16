@@ -33,7 +33,7 @@ Allt ligger i PLM:s Supabase-projekt men i en egen tabell, så PLM påverkas int
 
 ## Sell-through: storlekar, aktiveringar och förra året
 
-- Rutan Marginaler under dropparna (`margBlock`): alla produkter i dropparna med snittpris, inpris, marginal, bruttovinst och lagervärde, per produkt, kategori eller drop. Bruttovinsten räknas som nettoförsäljning minus inpris per såld enhet (`bvOf`, samma räkning som Topp och botten 10); inpriset är kostnaden per artikel i Shopify eller det rättade i `kostRattning`.
+- Fliken Marginaler (`viewMarg`, egen sida bredvid Sell-through): alla produkter i dropparna med snittpris, inpris, marginal, bruttovinst och lagervärde, per produkt, kategori eller drop. Bruttovinsten räknas som nettoförsäljning minus inpris per såld enhet (`inprisOf`, samma räkning som Topp och botten 10 på Sell-through); inpriset är kostnaden per artikel i Shopify eller det rättade i `kostRattning`.
 
 - Lager och sålt per storlek, sålt per dag utan gåvor (ordrar taggade Influencer eller Giveaway räknas bort) och storlekarnas andel av försäljningen per produkttyp senaste året hämtas varje morgon till `sellthrough`.
 - Det teamet gör hittas automatiskt där det går, bara genom att läsa: gifting och giveaways från ordrar med taggen Influencer respektive Giveaway i Shopify, Meta-annonser på annonsnamnet (t.ex. `AW26P2 | IMG | R Shirt Indigo Denim`), Instagram-inlägg på bildtexten och skickade Klaviyo-kampanjer på kampanjnamn och ämnesrad (de tre sista via Windsor.ai). Matchningen finns i `matcher()` i `api/_lib/refresh.js`: stilens namn och ett färgord som skiljer produkten från syskonen ska finnas i texten. Allt annat loggas för hand i tabellen `aktivering`.
